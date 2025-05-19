@@ -25,7 +25,7 @@ try {
 const validateMessage = async (req: Request, res: Response, next: Function) => {
   const clientToken = req.headers['x-client-token'];
   const timestamp = req.headers['x-message-timestamp'];
-  
+
   if (!clientToken || !timestamp) {
     return res.status(401).json({ message: "Missing authentication headers" });
   }
@@ -34,7 +34,7 @@ const validateMessage = async (req: Request, res: Response, next: Function) => {
   if (messageAge > 5 * 60 * 1000) { // 5 minutes
     return res.status(401).json({ message: "Message expired" });
   }
-  
+
   next();
 };
 import Parser from "rss-parser";
@@ -43,7 +43,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     const { username, password } = req.body;
-    
+
     if (!username || !password) {
       return res.status(400).json({ message: "Username and password are required" });
     }
@@ -84,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         profileImageUrl: user.profileImageUrl,
         phoneNumber: user.phoneNumber
       }));
-      
+
       return res.json(sanitizedUsers);
     } catch (error) {
       return res.status(500).json({ message: "Failed to fetch users" });
@@ -124,7 +124,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertCheckInSchema.parse(req.body);
       const checkIn = await storage.createCheckIn(validatedData);
-      
+
       // Create an alert if the check-in is outside the allowed zone
       if (!checkIn.isWithinZone) {
         await storage.createAlert({
@@ -135,7 +135,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           read: false
         });
       }
-      
+
       return res.status(201).json(checkIn);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -149,7 +149,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
       const checkIns = await storage.getRecentCheckIns(limit);
-      
+
       // Get the user data for each check-in
       const checkInsWithUserData = await Promise.all(
         checkIns.map(async (checkIn) => {
@@ -165,7 +165,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           };
         })
       );
-      
+
       return res.json(checkInsWithUserData);
     } catch (error) {
       return res.status(500).json({ message: "Failed to fetch check-ins" });
@@ -191,7 +191,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertCourtDateSchema.parse(req.body);
       const courtDate = await storage.createCourtDate(validatedData);
-      
+
       // Create an alert for the upcoming court date
       await storage.createAlert({
         userId: courtDate.userId,
@@ -200,7 +200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: new Date(),
         read: false
       });
-      
+
       return res.status(201).json(courtDate);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -214,7 +214,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const days = req.query.days ? parseInt(req.query.days as string) : 30;
       const upcomingCourtDates = await storage.getUpcomingCourtDates(days);
-      
+
       return res.json(upcomingCourtDates);
     } catch (error) {
       return res.status(500).json({ message: "Failed to fetch upcoming court dates" });
@@ -247,9 +247,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const timestamp = Date.now();
       const filename = `receipt_${timestamp}_${receiptFile.name}`;
       const filepath = join("uploads/receipts", filename);
-      
+
       await writeFile(filepath, receiptFile.data);
-      
+
       return res.json({ receiptUrl: `/uploads/receipts/${filename}` });
     } catch (error) {
       console.error("Receipt upload failed:", error);
@@ -261,7 +261,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertPaymentSchema.parse(req.body);
       const payment = await storage.createPayment(validatedData);
-      
+
       // Create an alert for the new payment with receipt info
       await storage.createAlert({
         userId: payment.userId,
@@ -270,7 +270,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: new Date(),
         read: false
       });
-      
+
       return res.status(201).json(payment);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -322,7 +322,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const limit = req.query.limit ? parseInt(req.query.limit as string) : 10;
       const alerts = await storage.getRecentAlerts(limit);
-      
+
       return res.json(alerts);
     } catch (error) {
       return res.status(500).json({ message: "Failed to fetch recent alerts" });
@@ -360,14 +360,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(500).json({ message: "Failed to mark alert as read" });
     }
   });
-  
+
   // Court RSS feed route
   app.get("/api/court-rss", async (req, res) => {
     try {
       const parser = new Parser();
       // Hawaii courts system RSS feed
       const feed = await parser.parseURL('https://ecf.hid.uscourts.gov/cgi-bin/rss_outside.pl');
-      
+
       return res.json(feed);
     } catch (error) {
       console.error('Error fetching RSS feed:', error);
@@ -382,13 +382,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertAlertSchema.parse(req.body);
       const alert = await storage.createAlert(validatedData);
-      
+
       return res.status(201).json(alert);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid alert data", errors: error.errors });
       }
       return res.status(500).json({ message: "Failed to create alert" });
+    }
+  });
+
+  // Serve the APK file for download
+  app.get("/api/download-apk", (req, res) => {
+    const apkPath = path.join(__dirname, "path/to/your/app.apk"); // Update the path
+    if (fs.existsSync(apkPath)) {
+      res.download(apkPath, "app.apk", (err) => {
+        if (err) {
+          console.error("APK download failed:", err);
+          res.status(500).json({ message: "Failed to download APK" });
+        }
+      });
+    } else {
+      res.status(404).json({ message: "APK file not found" });
     }
   });
 

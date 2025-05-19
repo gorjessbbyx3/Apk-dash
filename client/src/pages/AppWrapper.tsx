@@ -62,7 +62,7 @@ const AppSelector: React.FC = () => {
             <div className="flex flex-wrap gap-4">
               <Button 
                 className="px-6 py-2 text-lg flex items-center"
-                onClick={() => window.location.href = "/api/download-apk"}
+                onClick={() => window.location.href = "/api/mobile/download-latest-apk"}
               >
                 <Download className="h-5 w-5 mr-2" />
                 Download APK
