@@ -15,6 +15,11 @@ const APKDownload: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [apkVersion, setApkVersion] = useState("1.0.0");
+  
+  const validateVersion = (version: string) => {
+    const versionRegex = /^\d+\.\d+\.\d+$/;
+    return versionRegex.test(version);
+  };
   const [uploadProgress, setUploadProgress] = useState(0);
 
   // In a production app, this would come from the server
@@ -27,7 +32,33 @@ const APKDownload: React.FC = () => {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
+      const file = e.target.files[0];
+      
+      // Validate file type
+      if (!file.name.endsWith('.apk')) {
+        toast({
+          title: "Invalid file type",
+          description: "Please select a valid APK file.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      // Validate file size (100MB max)
+      if (file.size > 100 * 1024 * 1024) {
+        toast({
+          title: "File too large",
+          description: "APK file must be smaller than 100MB.",
+          variant: "destructive"
+        });
+        return;
+      }
+
+      setFile(file);
+      toast({
+        title: "File selected",
+        description: `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)}MB)`
+      });
     }
   };
 
@@ -36,6 +67,15 @@ const APKDownload: React.FC = () => {
       toast({
         title: "No file selected",
         description: "Please select an APK file to upload.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (!validateVersion(apkVersion)) {
+      toast({
+        title: "Invalid version",
+        description: "Version must be in format X.Y.Z (e.g. 1.0.0)",
         variant: "destructive"
       });
       return;
