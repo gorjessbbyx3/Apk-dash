@@ -61,13 +61,10 @@ const MobileMessages: React.FC = () => {
   // Send message mutation
   const sendMessageMutation = useMutation({
     mutationFn: async (messageText: string) => {
-      return apiRequest('/api/messages', {
-        method: 'POST',
-        body: JSON.stringify({
+      return apiRequest('POST', '/api/messages', {
           userId: state.user?.id,
           message: messageText,
           timestamp: new Date()
-        })
       });
     },
     onSuccess: () => {

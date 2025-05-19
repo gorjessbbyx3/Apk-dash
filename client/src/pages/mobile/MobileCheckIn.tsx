@@ -25,23 +25,39 @@ const MobileCheckIn: React.FC = () => {
     setIsSubmitting(true);
     
     try {
-      // Get mock geolocation - in a real app this would use navigator.geolocation
-      const mockLocation = {
-        latitude: 37.7749,
-        longitude: -122.4194,
-        address: "123 Main Street, Anytown, CA 12345",
-        isWithinZone: true
-      };
+      // Get actual geolocation using browser's API
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+        if (!navigator.geolocation) {
+          reject(new Error("Geolocation is not supported by this device"));
+          return;
+        }
+        
+        navigator.geolocation.getCurrentPosition(resolve, reject, {
+          enableHighAccuracy: true,
+          timeout: 5000,
+          maximumAge: 0
+        });
+      });
+      
+      const { latitude, longitude } = position.coords;
+      
+      // In a production app, we would reverse geocode to get the address
+      // For now, we'll use coordinates as the address
+      const locationAddress = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
+      
+      // In a real app we would check if this location is within an allowed zone
+      // For this demo, we'll consider it in the zone if it's a valid location
+      const isWithinZone = true;
       
       // Send check-in data to API
       await apiRequest("POST", "/api/check-ins", {
         userId: state.user.id,
         timestamp: new Date(),
-        latitude: mockLocation.latitude,
-        longitude: mockLocation.longitude,
-        locationAddress: mockLocation.address,
-        isWithinZone: mockLocation.isWithinZone,
-        verificationMethod: verificationMethod,
+        latitude,
+        longitude,
+        locationAddress,
+        isWithinZone,
+        verificationMethod,
         verified: true
       });
       

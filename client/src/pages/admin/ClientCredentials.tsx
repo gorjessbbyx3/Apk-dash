@@ -99,10 +99,7 @@ const ClientCredentials: React.FC = () => {
   const updateMutation = useMutation({
     mutationFn: async (data: ClientCredentialsFormValues & { id: number }) => {
       const { id, ...updateData } = data;
-      return apiRequest(`/api/users/${id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(updateData)
-      });
+      return apiRequest('PATCH', `/api/users/${id}`, updateData);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
@@ -127,9 +124,7 @@ const ClientCredentials: React.FC = () => {
   // Delete client mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
-      return apiRequest(`/api/users/${id}`, {
-        method: 'DELETE'
-      });
+      return apiRequest('DELETE', `/api/users/${id}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
