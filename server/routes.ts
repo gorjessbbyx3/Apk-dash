@@ -9,6 +9,7 @@ import {
   insertPaymentSchema, 
   insertAlertSchema
 } from "@shared/schema";
+import Parser from "rss-parser";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
@@ -308,6 +309,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.json(updatedAlert);
     } catch (error) {
       return res.status(500).json({ message: "Failed to mark alert as read" });
+    }
+  });
+  
+  // Court RSS feed route
+  app.get("/api/court-rss", async (req, res) => {
+    try {
+      const parser = new Parser();
+      // Hawaii courts system RSS feed
+      const feed = await parser.parseURL('https://ecf.hid.uscourts.gov/cgi-bin/rss_outside.pl');
+      
+      return res.json(feed);
+    } catch (error) {
+      console.error('Error fetching RSS feed:', error);
+      return res.status(500).json({ 
+        message: "Failed to fetch court RSS feed",
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  app.post("/api/alerts", async (req, res) => {
+    try {
+      const validatedData = insertAlertSchema.parse(req.body);
+      const alert = await storage.createAlert(validatedData);
+      
+      return res.status(201).json(alert);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid alert data", errors: error.errors });
+      }
+      return res.status(500).json({ message: "Failed to create alert" });
     }
   });
 
