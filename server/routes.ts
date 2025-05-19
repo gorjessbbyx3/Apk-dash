@@ -42,7 +42,7 @@ import Parser from "rss-parser";
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post("/api/auth/login", async (req: Request, res: Response) => {
-    const { username, password } = req.body;
+    const { username, password, isMobile } = req.body;
 
     if (!username || !password) {
       return res.status(400).json({ message: "Username and password are required" });
@@ -52,6 +52,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUserByUsername(username);
       if (!user || user.password !== password) {
         return res.status(401).json({ message: "Invalid username or password" });
+      }
+
+      // For mobile app, only allow client role
+      if (isMobile && user.role !== 'client') {
+        return res.status(403).json({ message: "Access denied. Mobile app is for clients only." });
       }
 
       return res.json({

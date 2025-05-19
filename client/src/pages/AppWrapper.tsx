@@ -21,15 +21,40 @@ const AppSelector: React.FC = () => {
     }
   }, [state.currentView, state.isLoggedIn, setLocation]);
 
-  const handleDemoClick = () => {
-    setCurrentView("client");
-    login(demoUsers.client);
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleLogin = async (isAdmin: boolean) => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...loginForm,
+          isMobile: !isAdmin
+        })
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || 'Login failed');
+      }
+
+      const user = await response.json();
+      setCurrentView(isAdmin ? "admin" : "client");
+      login(user);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const handleSignInClick = () => {
-    setCurrentView("admin");
-    login(demoUsers.admin);
-  };
+  const handleDemoClick = () => handleLogin(false);
+  const handleSignInClick = () => handleLogin(true);
 
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-b from-gray-50 to-gray-100">
@@ -40,14 +65,36 @@ const AppSelector: React.FC = () => {
             <Shield className="h-8 w-8 text-primary mr-2" />
             <h1 className="text-2xl font-bold text-gray-800">Northup Bail Bonds</h1>
           </div>
-          <Button 
-            onClick={handleSignInClick} 
-            variant="outline" 
-            className="flex items-center"
-          >
-            <LogIn className="h-4 w-4 mr-2" />
-            Sign In
-          </Button>
+          <div className="flex gap-4 items-center">
+            <input
+              type="text"
+              placeholder="Username"
+              className="px-3 py-2 border rounded"
+              value={loginForm.username}
+              onChange={(e) => setLoginForm(prev => ({ ...prev, username: e.target.value }))}
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              className="px-3 py-2 border rounded"
+              value={loginForm.password}
+              onChange={(e) => setLoginForm(prev => ({ ...prev, password: e.target.value }))}
+            />
+            <Button 
+              onClick={handleSignInClick}
+              variant="outline"
+              className="flex items-center"
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <span className="animate-spin mr-2">⌛</span>
+              ) : (
+                <LogIn className="h-4 w-4 mr-2" />
+              )}
+              Sign In
+            </Button>
+          </div>
+          {error && <p className="text-red-500 mt-2">{error}</p>}
         </div>
       </header>
 
