@@ -438,8 +438,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Serve the APK file for download
-  app.get("/api/download-apk", (req, res) => {
-    const apkPath = path.join(__dirname, "path/to/your/app.apk"); // Update the path
+  app.get("/api/download/app.apk", (req, res) => {
+    const apkPath = path.join(__dirname, "../client/android/app/build/outputs/apk/release/app-release.apk");
     if (fs.existsSync(apkPath)) {
       res.download(apkPath, "app.apk", (err) => {
         if (err) {
