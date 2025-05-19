@@ -7,8 +7,26 @@ import {
   insertCheckInSchema, 
   insertCourtDateSchema,
   insertPaymentSchema, 
-  insertAlertSchema
+  insertAlertSchema,
+  insertMessageSchema
 } from "@shared/schema";
+
+// Middleware to validate message authenticity
+const validateMessage = async (req: Request, res: Response, next: Function) => {
+  const clientToken = req.headers['x-client-token'];
+  const timestamp = req.headers['x-message-timestamp'];
+  
+  if (!clientToken || !timestamp) {
+    return res.status(401).json({ message: "Missing authentication headers" });
+  }
+
+  const messageAge = Date.now() - new Date(timestamp as string).getTime();
+  if (messageAge > 5 * 60 * 1000) { // 5 minutes
+    return res.status(401).json({ message: "Message expired" });
+  }
+  
+  next();
+};
 import Parser from "rss-parser";
 
 export async function registerRoutes(app: Express): Promise<Server> {

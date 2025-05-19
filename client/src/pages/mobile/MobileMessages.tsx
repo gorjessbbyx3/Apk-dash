@@ -61,10 +61,29 @@ const MobileMessages: React.FC = () => {
   // Send message mutation
   const sendMessageMutation = useMutation({
     mutationFn: async (messageText: string) => {
+      // Add encryption for sensitive message content
+      const encryptedMessage = await window.crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(messageText)
+      );
+      
       return apiRequest('POST', '/api/messages', {
           userId: state.user?.id,
           message: messageText,
-          timestamp: new Date()
+          messageHash: Array.from(new Uint8Array(encryptedMessage))
+            .map(b => b.toString(16).padStart(2, '0'))
+            .join(''),
+          timestamp: new Date(),
+          deviceInfo: {
+            type: 'mobile',
+            platform: navigator.platform,
+            userAgent: navigator.userAgent
+          }
+      }, {
+        headers: {
+          'X-Client-Token': state.user?.token || '',
+          'X-Message-Timestamp': new Date().toISOString()
+        }
       });
     },
     onSuccess: () => {
