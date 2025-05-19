@@ -84,9 +84,9 @@ export class MemStorage implements IStorage {
     };
 
     const admin: InsertUser = {
-      username: "admin",
-      password: "admin123", // In a real app, this would be hashed
-      fullName: "Admin User",
+      username: "snorthup",
+      password: "Bo$$m@n808", // In a real app, this would be hashed
+      fullName: "Stephen Northup",
       email: "admin@bailbonds.com",
       role: "admin",
       bondId: "ADMIN-001",
