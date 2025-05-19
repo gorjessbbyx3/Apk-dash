@@ -74,6 +74,7 @@ const MobileMessages: React.FC = () => {
             .map(b => b.toString(16).padStart(2, '0'))
             .join(''),
           timestamp: new Date(),
+          permanent: true,
           deviceInfo: {
             type: 'mobile',
             platform: navigator.platform,
@@ -82,7 +83,7 @@ const MobileMessages: React.FC = () => {
       }, {
         headers: {
           'X-Client-Token': state.user?.token || '',
-          'X-Message-Timestamp': new Date().toISOString()
+          'X-Message-Type': 'permanent'
         }
       });
     },

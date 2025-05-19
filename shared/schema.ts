@@ -80,3 +80,19 @@ export const alerts = pgTable("alerts", {
 export const insertAlertSchema = createInsertSchema(alerts).omit({ id: true });
 export type InsertAlert = z.infer<typeof insertAlertSchema>;
 export type Alert = typeof alerts.$inferSelect;
+
+// Messages model
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull(),
+  message: text("message").notNull(),
+  messageHash: text("message_hash").notNull(),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  permanent: boolean("permanent").notNull().default(true),
+  deviceInfo: text("device_info"),
+  read: boolean("read").notNull().default(false)
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true });
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type Message = typeof messages.$inferSelect;
