@@ -19,6 +19,8 @@ interface RSSItem {
   isoDate?: string;
 }
 
+import React, { useState } from 'react';
+
 const CourtCaseRSSMonitor: React.FC = () => {
   const { toast } = useToast();
   const [clientNames, setClientNames] = useState<string[]>([]);
