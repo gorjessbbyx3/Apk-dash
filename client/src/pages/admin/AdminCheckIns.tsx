@@ -22,6 +22,7 @@ const AdminCheckIns: React.FC = () => {
   // Fetch check-ins
   const { data: checkIns, isLoading } = useQuery({
     queryKey: ['/api/check-ins', { limit: 50 }],
+    refetchInterval: 5000, // Refetch every 5 seconds for live updates
   });
   
   const checkInsColumns = [

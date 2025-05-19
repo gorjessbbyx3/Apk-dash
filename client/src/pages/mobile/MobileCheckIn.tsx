@@ -25,8 +25,9 @@ const MobileCheckIn: React.FC = () => {
     setIsSubmitting(true);
     
     try {
-      // Get actual geolocation using browser's API
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
+      // Watch location changes
+      const watchId = navigator.geolocation.watchPosition(
+        async (position) => {
         if (!navigator.geolocation) {
           reject(new Error("Geolocation is not supported by this device"));
           return;
@@ -53,12 +54,15 @@ const MobileCheckIn: React.FC = () => {
       await apiRequest("POST", "/api/check-ins", {
         userId: state.user.id,
         timestamp: new Date(),
-        latitude,
-        longitude,
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
         locationAddress,
         isWithinZone,
         verificationMethod,
-        verified: true
+        verified: true,
+        accuracy: position.coords.accuracy,
+        speed: position.coords.speed,
+        isLive: true
       });
       
       toast({
