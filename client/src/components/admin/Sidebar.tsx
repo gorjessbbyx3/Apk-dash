@@ -9,7 +9,9 @@ import {
   MapPin,
   Users,
   LayoutDashboard,
-  Shield 
+  Shield,
+  Download,
+  Smartphone
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppState } from "@/lib/hooks/useAppState";
@@ -34,6 +36,11 @@ const Sidebar: React.FC<SidebarProps> = ({ className }) => {
       icon: <Users className="h-5 w-5" />
     },
     {
+      name: "Client Credentials",
+      path: "/admin/client-credentials",
+      icon: <User className="h-5 w-5" />
+    },
+    {
       name: "Check-ins",
       path: "/admin/check-ins",
       icon: <MapPin className="h-5 w-5" />
@@ -47,6 +54,11 @@ const Sidebar: React.FC<SidebarProps> = ({ className }) => {
       name: "Payments",
       path: "/admin/payments",
       icon: <DollarSign className="h-5 w-5" />
+    },
+    {
+      name: "App Distribution",
+      path: "/admin/apk-download",
+      icon: <Smartphone className="h-5 w-5" />
     },
     {
       name: "Settings",

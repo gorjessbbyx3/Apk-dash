@@ -16,6 +16,8 @@ import AdminClients from "@/pages/admin/AdminClients";
 import AdminCheckIns from "@/pages/admin/AdminCheckIns";
 import AdminCourtDates from "@/pages/admin/AdminCourtDates";
 import AdminPayments from "@/pages/admin/AdminPayments";
+import ClientCredentials from "@/pages/admin/ClientCredentials";
+import APKDownload from "@/pages/admin/APKDownload";
 
 function Router() {
   return (
@@ -35,6 +37,8 @@ function Router() {
       <Route path="/admin/check-ins" component={AdminCheckIns} />
       <Route path="/admin/court-dates" component={AdminCourtDates} />
       <Route path="/admin/payments" component={AdminPayments} />
+      <Route path="/admin/client-credentials" component={ClientCredentials} />
+      <Route path="/admin/apk-download" component={APKDownload} />
       
       {/* Fallback to 404 */}
       <Route component={NotFound} />
