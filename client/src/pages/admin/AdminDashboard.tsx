@@ -13,7 +13,8 @@ import {
   MapPin, 
   DollarSign,
   MoreVertical,
-  ChevronsUpDown
+  ChevronsUpDown,
+  Scale
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/select";
+import CourtCaseRSSMonitor from "@/components/admin/CourtCaseRSSMonitor";
 
 const AdminDashboard: React.FC = () => {
   // Fetch recent alerts
@@ -333,6 +335,11 @@ const AdminDashboard: React.FC = () => {
             )}
           </CardContent>
         </Card>
+      </div>
+      
+      {/* Court Case RSS Monitor */}
+      <div className="mt-6">
+        <CourtCaseRSSMonitor />
       </div>
     </AdminLayout>
   );
