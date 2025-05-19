@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,8 +17,6 @@ interface RSSItem {
   guid?: string;
   isoDate?: string;
 }
-
-import React, { useState } from 'react';
 
 const CourtCaseRSSMonitor: React.FC = () => {
   const { toast } = useToast();
@@ -74,7 +71,7 @@ const CourtCaseRSSMonitor: React.FC = () => {
     const matchedClient = clientNames.find(name => 
       item.title.toLowerCase().includes(name) && name.length > 3
     );
-    
+
     const client = clients.find((c: any) => 
       c.fullName.toLowerCase().includes(matchedClient)
     );
