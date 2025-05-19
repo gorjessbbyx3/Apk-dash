@@ -368,6 +368,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Hawaii courts system RSS feed
       const feed = await parser.parseURL('https://ecf.hid.uscourts.gov/cgi-bin/rss_outside.pl');
 
+      // Create alerts for any matching cases
+      if (feed.items) {
+        const users = await storage.getUsers();
+        for (const item of feed.items) {
+          const matchedUsers = users.filter(user => 
+            item.title.toLowerCase().includes(user.fullName.toLowerCase())
+          );
+
+          for (const user of matchedUsers) {
+            // Create alert for admin
+            await storage.createAlert({
+              userId: 1, // Admin ID
+              type: 'admin_court_case',
+              message: `Court case detected for ${user.fullName}: ${item.title}`,
+              timestamp: new Date(),
+              read: false
+            });
+
+            // Create alert for client
+            await storage.createAlert({
+              userId: user.id,
+              type: 'court_case',
+              message: `New court case: ${item.title}`,
+              timestamp: new Date(),
+              read: false
+            });
+
+            // Create court date entry
+            await storage.createCourtDate({
+              userId: user.id,
+              title: item.title,
+              date: new Date(item.isoDate || item.pubDate).toISOString(),
+              location: "Court",
+              description: item.contentSnippet || "",
+              notificationSent: true
+            });
+          }
+        }
+      }
+
       return res.json(feed);
     } catch (error) {
       console.error('Error fetching RSS feed:', error);

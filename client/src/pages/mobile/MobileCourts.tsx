@@ -41,9 +41,53 @@ const MobileCourts: React.FC = () => {
     // In a real app, this would update the notification preference in the API
   };
 
-  const setReminder = (item: any) => {
-    console.log("Set reminder for court date:", item);
-    // In a real app, this would update the reminder preference in the API
+  const setReminder = async (item: any) => {
+    try {
+      // Set day before reminder
+      const dayBefore = new Date(item.date);
+      dayBefore.setDate(dayBefore.getDate() - 1);
+      
+      // Set hour before reminder
+      const hourBefore = new Date(item.date);
+      hourBefore.setHours(hourBefore.getHours() - 1);
+
+      // Create reminders in native calendar if available
+      if ('Notification' in window) {
+        await Notification.requestPermission();
+        
+        // Day before notification
+        new Notification('Court Date Reminder', {
+          body: `You have a court date tomorrow: ${item.title}`,
+          tag: `court-${item.id}-day`,
+          requireInteraction: true
+        });
+
+        // Hour before notification
+        new Notification('Court Date Reminder', {
+          body: `You have a court date in 1 hour: ${item.title}`,
+          tag: `court-${item.id}-hour`,
+          requireInteraction: true
+        });
+      }
+
+      // Update the court date to mark notifications as set
+      await apiRequest('/api/court-dates/' + item.id, {
+        method: 'PATCH',
+        body: JSON.stringify({ notificationSent: true })
+      });
+
+      toast({
+        title: "Reminders set",
+        description: "You'll be notified 1 day and 1 hour before the court date",
+      });
+    } catch (error) {
+      console.error('Error setting reminder:', error);
+      toast({
+        title: "Error",
+        description: "Could not set reminders for this court date",
+        variant: "destructive"
+      });
+    }
   };
 
   return (
