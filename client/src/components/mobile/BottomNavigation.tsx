@@ -1,6 +1,6 @@
 import React from "react";
 import { useLocation, Link } from "wouter";
-import { Home, Calendar, DollarSign, User } from "lucide-react";
+import { Home, Calendar, DollarSign, MessageCircle } from "lucide-react";
 
 interface BottomNavigationProps {
   className?: string;
@@ -34,10 +34,10 @@ const BottomNavigation: React.FC<BottomNavigationProps> = ({ className }) => {
         </a>
       </Link>
       
-      <Link href="/mobile/profile">
-        <a className={`flex flex-col items-center px-3 py-1 ${isActive('/mobile/profile') ? 'text-primary' : 'text-gray-400'}`}>
-          <User className="h-5 w-5" />
-          <span className="text-xs mt-1 font-medium">Profile</span>
+      <Link href="/mobile/messages">
+        <a className={`flex flex-col items-center px-3 py-1 ${isActive('/mobile/messages') ? 'text-primary' : 'text-gray-400'}`}>
+          <MessageCircle className="h-5 w-5" />
+          <span className="text-xs mt-1 font-medium">Messages</span>
         </a>
       </Link>
     </div>

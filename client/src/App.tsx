@@ -10,7 +10,7 @@ import MobileHome from "@/pages/mobile/MobileHome";
 import MobileCheckIn from "@/pages/mobile/MobileCheckIn";
 import MobilePayment from "@/pages/mobile/MobilePayment";
 import MobileCourts from "@/pages/mobile/MobileCourts";
-import MobileProfile from "@/pages/mobile/MobileProfile";
+import MobileMessages from "@/pages/mobile/MobileMessages";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 import AdminClients from "@/pages/admin/AdminClients";
 import AdminCheckIns from "@/pages/admin/AdminCheckIns";
@@ -29,7 +29,7 @@ function Router() {
       <Route path="/mobile/check-in" component={MobileCheckIn} />
       <Route path="/mobile/payments" component={MobilePayment} />
       <Route path="/mobile/courts" component={MobileCourts} />
-      <Route path="/mobile/profile" component={MobileProfile} />
+      <Route path="/mobile/messages" component={MobileMessages} />
       
       {/* Admin dashboard routes */}
       <Route path="/admin/dashboard" component={AdminDashboard} />
