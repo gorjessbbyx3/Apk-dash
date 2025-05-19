@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -39,12 +40,9 @@ const CourtCaseRSSMonitor: React.FC = () => {
   useEffect(() => {
     if (clients && Array.isArray(clients)) {
       const names = clients.map((client: any) => {
-        // Split the full name into parts
         const nameParts = client.fullName.toLowerCase().split(' ');
-        // Return individual parts and the full name for matching
         return [client.fullName.toLowerCase(), ...nameParts];
       }).flat();
-      
       setClientNames(names);
     }
   }, [clients]);
@@ -55,10 +53,9 @@ const CourtCaseRSSMonitor: React.FC = () => {
       const matches = rssFeed.items.filter((item: RSSItem) => {
         const lowerCaseTitle = item.title.toLowerCase();
         return clientNames.some(name => 
-          lowerCaseTitle.includes(name) && name.length > 3 // Avoid matching short names that could be common words
+          lowerCaseTitle.includes(name) && name.length > 3
         );
       });
-      
       setMatchedCases(matches);
     }
   }, [rssFeed, clientNames]);
@@ -72,66 +69,52 @@ const CourtCaseRSSMonitor: React.FC = () => {
   };
 
   const handleCreateAlert = async (item: RSSItem) => {
-    // Extract client name from the item
     const matchedClient = clientNames.find(name => 
       item.title.toLowerCase().includes(name) && name.length > 3
     );
     
-    // Find the client ID based on the matched name
     const client = clients.find((c: any) => 
       c.fullName.toLowerCase().includes(matchedClient)
     );
 
-    // Create alert for both admin and client
     if (client) {
-      await Promise.all([
-        // Alert for admin
-        apiRequest('/api/alerts', {
-          method: 'POST',
-          body: JSON.stringify({
-            type: 'admin_court_case',
-            userId: 1, // Admin ID
-            message: `Court case detected for ${client.fullName}: ${item.title}`,
-            timestamp: new Date(),
-            read: false
+      try {
+        await Promise.all([
+          // Alert for admin
+          apiRequest('/api/alerts', {
+            method: 'POST',
+            body: JSON.stringify({
+              type: 'admin_court_case',
+              userId: 1, // Admin ID
+              message: `Court case detected for ${client.fullName}: ${item.title}`,
+              timestamp: new Date(),
+              read: false
+            })
+          }),
+          // Alert for client
+          apiRequest('/api/alerts', {
+            method: 'POST',
+            body: JSON.stringify({
+              type: 'court_case',
+              userId: client.id,
+              message: `New court case: ${item.title}`,
+              timestamp: new Date(),
+              read: false
+            })
           })
-        }),
-        // Alert for client
-        apiRequest('/api/alerts', {
-          method: 'POST',
-          body: JSON.stringify({
-            type: 'court_case',
-            userId: client.id,
-            message: `New court case: ${item.title}`,
-            timestamp: new Date(),
-            read: false
-          })
-        })
-      ]);
-    
-    if (client) {
-      // Create an alert for this client
-      apiRequest('/api/alerts', {
-        method: 'POST',
-        body: JSON.stringify({
-          type: 'court_case',
-          userId: client.id,
-          message: `New court case detected: ${item.title}`,
-          timestamp: new Date(),
-          read: false
-        })
-      }).then(() => {
+        ]);
+
         toast({
           title: "Alert created",
           description: `Added court case alert for ${client.fullName}`,
         });
-      }).catch(err => {
+      } catch (err) {
         toast({
           title: "Error creating alert",
           description: "Could not create alert for this court case.",
           variant: "destructive"
         });
-      });
+      }
     }
   };
 
