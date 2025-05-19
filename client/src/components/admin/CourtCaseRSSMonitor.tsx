@@ -71,7 +71,7 @@ const CourtCaseRSSMonitor: React.FC = () => {
     });
   };
 
-  const handleCreateAlert = (item: RSSItem) => {
+  const handleCreateAlert = async (item: RSSItem) => {
     // Extract client name from the item
     const matchedClient = clientNames.find(name => 
       item.title.toLowerCase().includes(name) && name.length > 3
@@ -81,6 +81,33 @@ const CourtCaseRSSMonitor: React.FC = () => {
     const client = clients.find((c: any) => 
       c.fullName.toLowerCase().includes(matchedClient)
     );
+
+    // Create alert for both admin and client
+    if (client) {
+      await Promise.all([
+        // Alert for admin
+        apiRequest('/api/alerts', {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'admin_court_case',
+            userId: 1, // Admin ID
+            message: `Court case detected for ${client.fullName}: ${item.title}`,
+            timestamp: new Date(),
+            read: false
+          })
+        }),
+        // Alert for client
+        apiRequest('/api/alerts', {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'court_case',
+            userId: client.id,
+            message: `New court case: ${item.title}`,
+            timestamp: new Date(),
+            read: false
+          })
+        })
+      ]);
     
     if (client) {
       // Create an alert for this client

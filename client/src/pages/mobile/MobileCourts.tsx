@@ -8,13 +8,13 @@ import { useAppState } from "@/lib/hooks/useAppState";
 
 const MobileCourts: React.FC = () => {
   const { state } = useAppState();
-  
+
   // Fetch court dates for the current user
   const { data: courtDates, isLoading } = useQuery({
     queryKey: [`/api/users/${state.user?.id}/court-dates`],
     enabled: !!state.user?.id,
   });
-  
+
   // Calculate days away from now
   const getDaysAway = (dateString: string) => {
     const today = new Date();
@@ -23,7 +23,7 @@ const MobileCourts: React.FC = () => {
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     return diffDays;
   };
-  
+
   // Format date for display
   const formatDateDisplay = (dateString: string) => {
     const date = new Date(dateString);
@@ -34,11 +34,16 @@ const MobileCourts: React.FC = () => {
       location: "County Courthouse", // This would come from the API in a real app
     };
   };
-  
+
   // Toggle notification for a court date
   const toggleNotification = (id: number) => {
     console.log("Toggle notification for court date:", id);
     // In a real app, this would update the notification preference in the API
+  };
+
+  const setReminder = (item: any) => {
+    console.log("Set reminder for court date:", item);
+    // In a real app, this would update the reminder preference in the API
   };
 
   return (
@@ -52,7 +57,7 @@ const MobileCourts: React.FC = () => {
           <ChevronRightIcon />
         </Button>
       </div>
-      
+
       <MobileCard title="Upcoming Court Dates">
         {isLoading ? (
           <div className="py-4 text-center text-gray-500">Loading court dates...</div>
@@ -68,6 +73,8 @@ const MobileCourts: React.FC = () => {
               daysAway={15}
               isActive={true}
               onToggleNotification={() => toggleNotification(1)}
+              setReminder={setReminder}
+              item={{id: 1}}
             />
             <CourtDateItem 
               month="MAY"
@@ -78,13 +85,15 @@ const MobileCourts: React.FC = () => {
               daysAway={50}
               isActive={false}
               onToggleNotification={() => toggleNotification(2)}
+              setReminder={setReminder}
+              item={{id: 2}}
             />
           </div>
         ) : (
           <div className="py-4 text-center text-gray-500">No upcoming court dates</div>
         )}
       </MobileCard>
-      
+
       <MobileCard title="Past Court Dates">
         <CourtDateItem 
           month="MAR"
@@ -96,6 +105,8 @@ const MobileCourts: React.FC = () => {
           isPast={true}
           isActive={false}
           onToggleNotification={() => {}}
+          setReminder={() => {}}
+          item={{}}
         />
       </MobileCard>
     </MobileLayout>
@@ -112,6 +123,8 @@ interface CourtDateItemProps {
   isPast?: boolean;
   isActive: boolean;
   onToggleNotification: () => void;
+  setReminder: (item: any) => void;
+  item: any;
 }
 
 const CourtDateItem: React.FC<CourtDateItemProps> = ({
@@ -123,7 +136,9 @@ const CourtDateItem: React.FC<CourtDateItemProps> = ({
   daysAway,
   isPast = false,
   isActive,
-  onToggleNotification
+  onToggleNotification,
+  setReminder,
+  item
 }) => {
   return (
     <div className={`flex items-start space-x-3 ${isPast ? 'opacity-60' : ''}`}>
@@ -148,9 +163,13 @@ const CourtDateItem: React.FC<CourtDateItemProps> = ({
             variant="ghost" 
             size="icon" 
             className={`h-8 w-8 ${isActive ? 'text-amber-500' : 'text-gray-300'}`}
-            onClick={onToggleNotification}
+            onClick={() => {
+              onToggleNotification();
+              setReminder(item);
+            }}
           >
             <Bell className="h-5 w-5" />
+            {isActive && <span className="sr-only">Reminders set</span>}
           </Button>
         </div>
       )}
