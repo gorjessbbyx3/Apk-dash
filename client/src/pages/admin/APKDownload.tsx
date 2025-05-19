@@ -151,7 +151,10 @@ const APKDownload: React.FC = () => {
                   </Alert>
 
                   <div className="flex flex-col gap-4">
-                    <Button className="w-full">
+                    <Button 
+                      className="w-full" 
+                      onClick={() => window.location.href = '/api/download/app.apk'}
+                    >
                       <Download className="mr-2 h-4 w-4" />
                       Download APK ({currentApkInfo.size})
                     </Button>
