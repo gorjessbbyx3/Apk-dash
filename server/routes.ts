@@ -2,6 +2,8 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { z } from "zod";
+import { writeFile } from "fs/promises";
+import { join } from "path";
 import { 
   insertUserSchema, 
   insertCheckInSchema, 
@@ -10,6 +12,14 @@ import {
   insertAlertSchema,
   insertMessageSchema
 } from "@shared/schema";
+
+// Ensure uploads directory exists
+import { mkdirSync } from "fs";
+try {
+  mkdirSync("uploads/receipts", { recursive: true });
+} catch (err) {
+  console.error("Failed to create uploads directory:", err);
+}
 
 // Middleware to validate message authenticity
 const validateMessage = async (req: Request, res: Response, next: Function) => {
@@ -226,12 +236,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Payment routes
+  // Handle receipt upload
+  app.post("/api/upload", async (req, res) => {
+    try {
+      if (!req.files || !req.files.receipt) {
+        return res.status(400).json({ message: "No receipt file uploaded" });
+      }
+
+      const receiptFile = req.files.receipt;
+      const timestamp = Date.now();
+      const filename = `receipt_${timestamp}_${receiptFile.name}`;
+      const filepath = join("uploads/receipts", filename);
+      
+      await writeFile(filepath, receiptFile.data);
+      
+      return res.json({ receiptUrl: `/uploads/receipts/${filename}` });
+    } catch (error) {
+      console.error("Receipt upload failed:", error);
+      return res.status(500).json({ message: "Failed to upload receipt" });
+    }
+  });
+
   app.post("/api/payments", async (req, res) => {
     try {
       const validatedData = insertPaymentSchema.parse(req.body);
       const payment = await storage.createPayment(validatedData);
       
-      // Create an alert for the new payment
+      // Create an alert for the new payment with receipt info
       await storage.createAlert({
         userId: payment.userId,
         type: "payment_received",

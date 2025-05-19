@@ -40,6 +40,18 @@ const MobilePayment: React.FC = () => {
     setIsSubmitting(true);
     
     try {
+      // Convert receipt image to base64
+      const formData = new FormData();
+      formData.append('receipt', receiptImage);
+      
+      // Upload receipt first
+      const uploadResponse = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData
+      });
+      
+      const { receiptUrl } = await uploadResponse.json();
+      
       // Send payment data to API
       await apiRequest("POST", "/api/payments", {
         userId: state.user.id,
@@ -47,7 +59,12 @@ const MobilePayment: React.FC = () => {
         paymentDate: new Date(paymentDate),
         paymentMethod: paymentMethod,
         status: "pending",
-        notes: "Uploaded via mobile app"
+        receiptImageUrl: receiptUrl,
+        notes: "Uploaded via mobile app",
+        deviceInfo: {
+          platform: navigator.platform,
+          userAgent: navigator.userAgent
+        }
       });
       
       toast({
