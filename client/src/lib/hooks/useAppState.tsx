@@ -81,9 +81,9 @@ export const useAppState = () => {
 export const demoUsers = {
   client: {
     id: 1,
-    username: "james",
-    fullName: "James Wilson",
-    email: "james.w@example.com",
+    username: "robert",
+    fullName: "Robert Swanson-Neitzel",
+    email: "robert.sn@example.com",
     role: "client" as const,
     bondId: "A-20542",
     profileImageUrl: undefined,

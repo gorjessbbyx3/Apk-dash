@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import { queryClient } from "./lib/queryClient";
+import { AppStateProvider } from "@/lib/hooks/useAppState";
 import AppWrapper from "@/pages/AppWrapper";
 import MobileHome from "@/pages/mobile/MobileHome";
 import MobileCheckIn from "@/pages/mobile/MobileCheckIn";
@@ -46,7 +47,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Router />
+        <AppStateProvider>
+          <Router />
+        </AppStateProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

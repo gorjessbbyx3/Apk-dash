@@ -74,10 +74,10 @@ export class MemStorage implements IStorage {
   private seedData() {
     // Create some users
     const demoClient: InsertUser = {
-      username: "james",
+      username: "robert",
       password: "password123", // In a real app, this would be hashed
-      fullName: "James Wilson",
-      email: "james.w@example.com",
+      fullName: "Robert Swanson-Neitzel",
+      email: "robert.sn@example.com",
       role: "client",
       bondId: "A-20542",
       phoneNumber: "555-123-4567"
