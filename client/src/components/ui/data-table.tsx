@@ -109,7 +109,7 @@ export function DataTable({
                   <SelectValue placeholder={filter.placeholder || "All"} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All</SelectItem>
+                  <SelectItem value="all">All</SelectItem>
                   {filter.options.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                       {option.label}

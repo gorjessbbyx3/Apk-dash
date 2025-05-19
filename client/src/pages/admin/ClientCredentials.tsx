@@ -69,14 +69,11 @@ const ClientCredentials: React.FC = () => {
   // Create client mutation
   const createMutation = useMutation({
     mutationFn: async (data: ClientCredentialsFormValues) => {
-      return apiRequest('/api/users', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...data,
-          role: "client",
-          profileImageUrl: null
-        })
-      });
+      return apiRequest('/api/users', JSON.stringify({
+        ...data,
+        role: "client",
+        profileImageUrl: null
+      }), 'POST');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
