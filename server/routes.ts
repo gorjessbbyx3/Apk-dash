@@ -43,6 +43,46 @@ const validateMessage = async (req: Request, res: Response, next: Function) => {
 // Session store for authenticated users
 const sessions = new Map<string, { userId: number; role: string; lastActivity: Date }>();
 
+// Request logging middleware
+const requestLogger = (req: Request, res: Response, next: Function) => {
+  const start = Date.now();
+  const method = req.method;
+  const url = req.url;
+  const userAgent = req.get('User-Agent') || 'Unknown';
+  const ip = req.ip || req.connection.remoteAddress || 'Unknown';
+  
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    const status = res.statusCode;
+    console.log(`${new Date().toISOString()} - ${method} ${url} ${status} ${duration}ms - ${ip} - ${userAgent}`);
+  });
+  
+  next();
+};
+
+// Error handling middleware
+const handleError = (error: any, req: Request, res: Response, next: Function) => {
+  console.error(`${new Date().toISOString()} - Error:`, error);
+  
+  if (error.name === 'ValidationError') {
+    return res.status(400).json({ 
+      message: 'Validation error', 
+      errors: error.errors 
+    });
+  }
+  
+  if (error.name === 'UnauthorizedError') {
+    return res.status(401).json({ 
+      message: 'Authentication required' 
+    });
+  }
+  
+  return res.status(500).json({ 
+    message: 'Internal server error',
+    ...(process.env.NODE_ENV === 'development' && { error: error.message })
+  });
+};
+
 // Authentication middleware
 const requireAuth = (allowedRoles: string[] = []) => {
   return (req: Request, res: Response, next: Function) => {
@@ -589,7 +629,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.writeHead(200, {
         'Content-Type': 'application/vnd.android.package-archive',
         'Content-Length': stat.size,
-        'Content-Disposition': 'attachment; filename="BondTracker.apk"'
+        'Content-Disposition': 'attachment; filename="BondTracker-Admin.apk"'
       });
       
       const readStream = fs.createReadStream(apkPath);
@@ -599,6 +639,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "APK file not found", 
         path: apkPath,
         suggestion: "Please build the Android app first using: npm run build:android" 
+      });
+    }
+  });
+
+  // Serve the client APK file for download
+  app.get("/api/download/client-app.apk", (req, res) => {
+    const fs = require('fs');
+    const path = require('path');
+    
+    const apkPath = path.join(process.cwd(), "client/android/app/build/outputs/apk/release/app-release.apk");
+    
+    if (fs.existsSync(apkPath)) {
+      const stat = fs.statSync(apkPath);
+      
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Length': stat.size,
+        'Content-Disposition': 'attachment; filename="BondTracker-Client.apk"'
+      });
+      
+      const readStream = fs.createReadStream(apkPath);
+      readStream.pipe(res);
+    } else {
+      res.status(404).json({ 
+        message: "Client APK file not found", 
+        path: apkPath,
+        suggestion: "Please build the Android app first" 
       });
     }
   });

@@ -1,225 +1,287 @@
-import React, { useState } from "react";
-import MobileLayout from "@/components/mobile/MobileLayout";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+
+import React, { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Send, Clock, CheckCircle2, AlertCircle, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { 
-  MessageCircle, 
-  Send, 
-  ChevronRight, 
-  AlertCircle, 
-  Bell, 
-  CheckCircle 
-} from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Separator } from "@/components/ui/separator";
+import { MobileLayout } from "@/components/mobile/MobileLayout";
+import { MobileCard } from "@/components/ui/mobile-card";
 import { useAppState } from "@/lib/hooks/useAppState";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { formatDistanceToNow } from "date-fns";
+
+interface Message {
+  id: number;
+  senderId: number;
+  receiverId: number;
+  content: string;
+  timestamp: string;
+  read: boolean;
+  sender: {
+    id: number;
+    fullName: string;
+    role: string;
+  };
+  receiver: {
+    id: number;
+    fullName: string;
+    role: string;
+  };
+}
+
+interface Alert {
+  id: number;
+  type: string;
+  message: string;
+  timestamp: string;
+  read: boolean;
+}
 
 const MobileMessages: React.FC = () => {
   const { state } = useAppState();
-  const { toast } = useToast();
-  const [message, setMessage] = useState("");
-  
-  // Simulated message data - in a real app, this would come from the API
-  const messageGroups = [
-    {
-      id: 1,
-      title: "Court Updates",
-      lastMessage: "Your court date has been confirmed for June 15, 2025.",
-      timestamp: "2 hours ago",
-      unread: 2,
-      icon: <Bell className="h-5 w-5 text-blue-500" />
-    },
-    {
-      id: 2,
-      title: "Payment Reminders",
-      lastMessage: "Your next payment of $250 is due in 5 days.",
-      timestamp: "Yesterday",
-      unread: 0,
-      icon: <AlertCircle className="h-5 w-5 text-amber-500" />
-    },
-    {
-      id: 3,
-      title: "Check-in Confirmations",
-      lastMessage: "Your check-in for May 19, 2025 has been verified.",
-      timestamp: "3 days ago",
-      unread: 0,
-      icon: <CheckCircle className="h-5 w-5 text-green-500" />
-    }
-  ];
-  
-  // Get alerts for this user
-  const { data: alerts, isLoading } = useQuery({
-    queryKey: [`/api/users/${state.user?.id}/alerts`],
-    enabled: !!state.user,
-    staleTime: 60000 // 1 minute
-  });
-  
-  // Send message mutation
-  const sendMessageMutation = useMutation({
-    mutationFn: async (messageText: string) => {
-      // Add encryption for sensitive message content
-      const encryptedMessage = await window.crypto.subtle.digest(
-        "SHA-256",
-        new TextEncoder().encode(messageText)
-      );
-      
-      return apiRequest('POST', '/api/messages', {
-          userId: state.user?.id,
-          message: messageText,
-          messageHash: Array.from(new Uint8Array(encryptedMessage))
-            .map(b => b.toString(16).padStart(2, '0'))
-            .join(''),
-          timestamp: new Date(),
-          permanent: true,
-          deviceInfo: {
-            type: 'mobile',
-            platform: navigator.platform,
-            userAgent: navigator.userAgent
-          }
-      }, {
+  const [newMessage, setNewMessage] = useState("");
+  const [selectedRecipient, setSelectedRecipient] = useState<number>(1); // Default to admin
+  const queryClient = useQueryClient();
+
+  // Fetch user's alerts (used as notifications)
+  const { data: alerts = [], refetch: refetchAlerts } = useQuery<Alert[]>({
+    queryKey: ["alerts", state.user?.id],
+    queryFn: async () => {
+      if (!state.user?.id) return [];
+      const response = await fetch(`/api/users/${state.user.id}/alerts`, {
         headers: {
-          'X-Client-Token': state.user?.token || '',
-          'X-Message-Type': 'permanent'
+          'x-session-id': state.sessionId || ''
         }
+      });
+      if (!response.ok) throw new Error("Failed to fetch alerts");
+      return response.json();
+    },
+    enabled: !!state.user?.id
+  });
+
+  // Mock messages query (in production, implement real messaging system)
+  const { data: messages = [] } = useQuery<Message[]>({
+    queryKey: ["messages", state.user?.id],
+    queryFn: async () => {
+      // Mock messages for demonstration
+      return [
+        {
+          id: 1,
+          senderId: 1,
+          receiverId: state.user?.id || 2,
+          content: "Welcome to the Bond Tracker system. Please make sure to complete your daily check-ins on time.",
+          timestamp: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
+          read: true,
+          sender: { id: 1, fullName: "Stephen Northup", role: "admin" },
+          receiver: { id: state.user?.id || 2, fullName: state.user?.fullName || "Client", role: "client" }
+        },
+        {
+          id: 2,
+          senderId: state.user?.id || 2,
+          receiverId: 1,
+          content: "Thank you for the welcome message. I have a question about my upcoming court date.",
+          timestamp: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
+          read: false,
+          sender: { id: state.user?.id || 2, fullName: state.user?.fullName || "Client", role: "client" },
+          receiver: { id: 1, fullName: "Stephen Northup", role: "admin" }
+        }
+      ];
+    },
+    enabled: !!state.user?.id
+  });
+
+  // Mock send message mutation
+  const sendMessageMutation = useMutation({
+    mutationFn: async (messageData: { content: string; receiverId: number }) => {
+      // In production, implement real message sending
+      console.log("Sending message:", messageData);
+      return Promise.resolve({
+        id: Date.now(),
+        senderId: state.user?.id,
+        receiverId: messageData.receiverId,
+        content: messageData.content,
+        timestamp: new Date().toISOString(),
+        read: false
       });
     },
     onSuccess: () => {
-      setMessage("");
-      toast({
-        title: "Message Sent",
-        description: "Your message has been sent to your agent.",
-      });
-      queryClient.invalidateQueries({ queryKey: [`/api/users/${state.user?.id}/alerts`] });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "Failed to send message. Please try again.",
-        variant: "destructive"
-      });
+      queryClient.invalidateQueries({ queryKey: ["messages"] });
+      setNewMessage("");
     }
   });
-  
-  const handleSendMessage = () => {
-    if (!message.trim()) {
-      toast({
-        title: "Empty Message",
-        description: "Please enter a message before sending.",
-        variant: "destructive"
+
+  // Mark alerts as read when viewed
+  const markAlertAsRead = useMutation({
+    mutationFn: async (alertId: number) => {
+      const response = await fetch(`/api/alerts/${alertId}/read`, {
+        method: 'PATCH',
+        headers: {
+          'x-session-id': state.sessionId || ''
+        }
       });
-      return;
+      if (!response.ok) throw new Error("Failed to mark alert as read");
+      return response.json();
+    },
+    onSuccess: () => {
+      refetchAlerts();
     }
-    
-    sendMessageMutation.mutate(message);
+  });
+
+  const handleSendMessage = () => {
+    if (!newMessage.trim()) return;
+    sendMessageMutation.mutate({
+      content: newMessage,
+      receiverId: selectedRecipient
+    });
   };
-  
+
+  const getAlertIcon = (type: string) => {
+    switch (type) {
+      case 'payment_received':
+        return <CheckCircle2 className="h-4 w-4 text-green-500" />;
+      case 'upcoming_court':
+        return <Clock className="h-4 w-4 text-blue-500" />;
+      case 'outside_zone':
+        return <AlertCircle className="h-4 w-4 text-red-500" />;
+      default:
+        return <MessageSquare className="h-4 w-4 text-gray-500" />;
+    }
+  };
+
+  const getAlertBadgeColor = (type: string) => {
+    switch (type) {
+      case 'payment_received':
+        return 'bg-green-100 text-green-800';
+      case 'upcoming_court':
+        return 'bg-blue-100 text-blue-800';
+      case 'outside_zone':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
   return (
-    <MobileLayout title="Messages" showBackButton={false}>
-      <div className="space-y-6">
-        {/* Message categories */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold">Message Categories</h2>
-          
-          {messageGroups.map((group) => (
-            <Card key={group.id} className="p-4 flex items-center">
-              <div className="h-10 w-10 rounded-full bg-gray-100 flex items-center justify-center mr-3">
-                {group.icon}
-              </div>
-              <div className="flex-1">
-                <div className="flex justify-between">
-                  <h3 className="font-medium">{group.title}</h3>
-                  <span className="text-xs text-gray-500">{group.timestamp}</span>
-                </div>
-                <p className="text-sm text-gray-600 truncate">{group.lastMessage}</p>
-              </div>
-              <div className="ml-2 flex items-center">
-                {group.unread > 0 && (
-                  <Badge className="mr-2">{group.unread}</Badge>
-                )}
-                <ChevronRight className="h-4 w-4 text-gray-400" />
-              </div>
-            </Card>
-          ))}
-        </div>
-        
-        {/* Recent alerts */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold">Recent Updates</h2>
-          
-          {isLoading ? (
-            <Card className="p-4 flex items-center justify-center">
-              <p className="text-gray-500">Loading alerts...</p>
-            </Card>
-          ) : alerts && alerts.length > 0 ? (
-            alerts.slice(0, 3).map((alert: any, index: number) => (
-              <Card key={index} className="p-4">
-                <div className="flex items-start">
-                  <div className="rounded-full p-2 bg-blue-50 mr-3">
-                    <MessageCircle className="h-4 w-4 text-blue-500" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex justify-between">
-                      <h3 className="font-medium text-sm">
-                        {alert.type === 'upcoming_court' ? 'Court Update' : 
-                         alert.type === 'payment_due' ? 'Payment Reminder' : 
-                         alert.type === 'outside_zone' ? 'Check-in Alert' : 
-                         'System Message'}
-                      </h3>
-                      <span className="text-xs text-gray-500">
-                        {new Date(alert.timestamp).toLocaleDateString()}
-                      </span>
-                    </div>
-                    <p className="text-sm text-gray-600 mt-1">{alert.message}</p>
-                  </div>
-                </div>
-              </Card>
-            ))
-          ) : (
-            <Card className="p-4 flex items-center justify-center">
-              <p className="text-gray-500">No recent alerts</p>
-            </Card>
-          )}
-        </div>
-        
-        {/* Message form */}
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold">Contact Your Agent</h2>
-          
-          <Card className="p-4">
-            <div className="space-y-4">
-              <p className="text-sm text-gray-600">
-                Send a message to your bail bond agent if you have any questions or concerns.
-              </p>
-              
-              <Textarea 
-                placeholder="Type your message here..."
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                rows={3}
-                className="resize-none"
-              />
-              
-              <div className="flex justify-end">
-                <Button 
-                  onClick={handleSendMessage}
-                  disabled={sendMessageMutation.isPending || !message.trim()}
-                >
-                  {sendMessageMutation.isPending ? 
-                    "Sending..." : 
-                    <>
-                      <Send className="h-4 w-4 mr-2" />
-                      Send Message
-                    </>
-                  }
-                </Button>
-              </div>
+    <MobileLayout title="Messages" showBack>
+      <div className="space-y-4">
+        {/* Notifications/Alerts Section */}
+        <MobileCard title="Recent Notifications">
+          {alerts.length === 0 ? (
+            <div className="text-center py-4 text-gray-500">
+              <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p>No notifications</p>
             </div>
-          </Card>
-        </div>
+          ) : (
+            <ScrollArea className="h-48">
+              <div className="space-y-3">
+                {alerts.slice(0, 5).map((alert) => (
+                  <div
+                    key={alert.id}
+                    className={`p-3 rounded-lg border ${!alert.read ? 'bg-blue-50 border-blue-200' : 'bg-gray-50'}`}
+                    onClick={() => !alert.read && markAlertAsRead.mutate(alert.id)}
+                  >
+                    <div className="flex items-start gap-3">
+                      {getAlertIcon(alert.type)}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <Badge
+                            variant="secondary"
+                            className={`text-xs ${getAlertBadgeColor(alert.type)}`}
+                          >
+                            {alert.type.replace('_', ' ')}
+                          </Badge>
+                          <span className="text-xs text-gray-500">
+                            {formatDistanceToNow(new Date(alert.timestamp), { addSuffix: true })}
+                          </span>
+                        </div>
+                        <p className="text-sm">{alert.message}</p>
+                        {!alert.read && (
+                          <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          )}
+        </MobileCard>
+
+        {/* Messages Section */}
+        <MobileCard title="Messages">
+          <div className="space-y-4">
+            {/* Message List */}
+            <ScrollArea className="h-64">
+              <div className="space-y-3">
+                {messages.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                    <p>No messages yet</p>
+                  </div>
+                ) : (
+                  messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`p-3 rounded-lg ${
+                        message.senderId === state.user?.id
+                          ? 'bg-primary/10 ml-8'
+                          : 'bg-gray-100 mr-8'
+                      }`}
+                    >
+                      <div className="flex justify-between items-start mb-2">
+                        <span className="font-medium text-sm">
+                          {message.senderId === state.user?.id ? 'You' : message.sender.fullName}
+                        </span>
+                        <span className="text-xs text-gray-500">
+                          {formatDistanceToNow(new Date(message.timestamp), { addSuffix: true })}
+                        </span>
+                      </div>
+                      <p className="text-sm">{message.content}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </ScrollArea>
+
+            <Separator />
+
+            {/* Message Input */}
+            <div className="space-y-3">
+              <Textarea
+                placeholder="Type your message here..."
+                value={newMessage}
+                onChange={(e) => setNewMessage(e.target.value)}
+                className="min-h-[80px]"
+              />
+              <Button
+                onClick={handleSendMessage}
+                disabled={!newMessage.trim() || sendMessageMutation.isPending}
+                className="w-full"
+              >
+                <Send className="h-4 w-4 mr-2" />
+                {sendMessageMutation.isPending ? 'Sending...' : 'Send Message'}
+              </Button>
+            </div>
+          </div>
+        </MobileCard>
+
+        {/* Quick Actions */}
+        <MobileCard title="Quick Actions">
+          <div className="grid grid-cols-2 gap-3">
+            <Button variant="outline" size="sm">
+              <AlertCircle className="h-4 w-4 mr-2" />
+              Report Issue
+            </Button>
+            <Button variant="outline" size="sm">
+              <Clock className="h-4 w-4 mr-2" />
+              Schedule Call
+            </Button>
+          </div>
+        </MobileCard>
       </div>
     </MobileLayout>
   );

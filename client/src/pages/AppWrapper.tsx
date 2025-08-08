@@ -1,13 +1,13 @@
 import React, { useEffect } from "react";
 import { useLocation } from "wouter";
-import { AppStateProvider, useAppState, demoUsers } from "@/lib/hooks/useAppState";
+import { useAppState, demoUsers } from "@/lib/hooks/useAppState";
+import { Shield, LogIn, Smartphone, Download, Users, Calendar, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Download, Shield, Phone, Users, Calendar, ArrowRight, LogIn, Smartphone } from "lucide-react";
 import AdminLogin from "./AdminLogin"; // Import AdminLogin component
 
 // Placeholder for actual mobile components, replace with your implementations
-const MobileHome = () => <div>Mobile Home</div>;
+import MobileHome from "./mobile/MobileHome";
 const MobileCheckIn = () => <div>Mobile Check-In</div>;
 const MobileCourts = () => <div>Mobile Courts</div>;
 const MobilePayment = () => <div>Mobile Payment</div>;
@@ -129,7 +129,7 @@ const AppSelector: React.FC = () => {
             <Card>
               <CardContent className="pt-6">
                 <div className="rounded-full bg-primary/10 w-12 h-12 flex items-center justify-center mb-4">
-                  <Phone className="h-6 w-6 text-primary" />
+                  <Smartphone className="h-6 w-6 text-primary" />
                 </div>
                 <h3 className="text-xl font-bold mb-2">Daily Check-ins</h3>
                 <p className="text-gray-600">
