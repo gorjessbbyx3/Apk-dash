@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, ReactNode } from "react";
+
+import React, { createContext, useContext, useReducer, ReactNode } from 'react';
 
 interface User {
   id: number;
@@ -7,138 +8,173 @@ interface User {
   email: string;
   role: string;
   bondId: string;
+  phoneNumber: string;
   profileImageUrl?: string;
-  phoneNumber?: string;
-  sessionId?: string;
 }
 
 interface AppState {
-  currentView: "client" | "admin";
-  user: User | null;
   isLoggedIn: boolean;
+  currentView: 'client' | 'admin' | null;
+  user: User | null;
+  sessionId: string | null;
 }
 
-interface AppStateContextProps {
-  state: AppState;
-  setCurrentView: (view: "client" | "admin") => void;
-  login: (user: User) => void;
-  logout: () => void;
-}
+type AppAction =
+  | { type: 'LOGIN'; payload: { user: User; sessionId: string } }
+  | { type: 'LOGOUT' }
+  | { type: 'SET_VIEW'; payload: 'client' | 'admin' }
+  | { type: 'UPDATE_USER'; payload: User };
 
 const initialState: AppState = {
-  currentView: "client",
-  user: null,
   isLoggedIn: false,
+  currentView: null,
+  user: null,
+  sessionId: null,
 };
 
-const AppStateContext = createContext<AppStateContextProps | undefined>(undefined);
+function appReducer(state: AppState, action: AppAction): AppState {
+  switch (action.type) {
+    case 'LOGIN':
+      return {
+        ...state,
+        isLoggedIn: true,
+        user: action.payload.user,
+        sessionId: action.payload.sessionId,
+        currentView: action.payload.user.role === 'admin' ? 'admin' : 'client',
+      };
+    case 'LOGOUT':
+      return initialState;
+    case 'SET_VIEW':
+      return {
+        ...state,
+        currentView: action.payload,
+      };
+    case 'UPDATE_USER':
+      return {
+        ...state,
+        user: action.payload,
+      };
+    default:
+      return state;
+  }
+}
 
-export const AppStateProvider = ({ children }: { children: ReactNode }) => {
-  const [state, setState] = useState<AppState>(() => {
-    // In a real app, we'd check localStorage/sessionStorage for existing auth
-    const storedUser = localStorage.getItem('user');
-    const storedSessionId = localStorage.getItem('sessionId');
+interface AppStateContextType {
+  state: AppState;
+  login: (user: User & { sessionId?: string }) => void;
+  logout: () => void;
+  setCurrentView: (view: 'client' | 'admin') => void;
+  updateUser: (user: User) => void;
+}
 
-    if (storedUser && storedSessionId) {
-      try {
-        const user: User = JSON.parse(storedUser);
-        user.sessionId = storedSessionId; // Ensure sessionId is present
-        return {
-          currentView: user.role === "admin" ? "admin" : "client",
-          user: user,
-          isLoggedIn: true,
-        };
-      } catch (error) {
-        console.error("Failed to parse user from localStorage:", error);
-        localStorage.removeItem('sessionId');
-        localStorage.removeItem('user');
-        return initialState;
-      }
-    }
-    return initialState;
-  });
+const AppStateContext = createContext<AppStateContextType | undefined>(undefined);
 
-  const setCurrentView = (view: "client" | "admin") => {
-    setState(prevState => ({ ...prevState, currentView: view }));
-  };
+export function AppStateProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(appReducer, initialState);
 
-  const login = (user: User) => {
-    setState(prev => ({
-      ...prev,
-      user,
-      isLoggedIn: true,
-      // Set view based on user role
-      currentView: user.role === "admin" ? "admin" : "client"
-    }));
-
-    // Store session info in localStorage
-    if (user.sessionId) {
-      localStorage.setItem('sessionId', user.sessionId);
-      localStorage.setItem('user', JSON.stringify(user));
-    }
+  const login = (userData: User & { sessionId?: string }) => {
+    const sessionId = userData.sessionId || Math.random().toString(36).substring(2);
+    const { sessionId: _, ...user } = userData;
+    
+    localStorage.setItem('sessionId', sessionId);
+    localStorage.setItem('user', JSON.stringify(user));
+    
+    dispatch({
+      type: 'LOGIN',
+      payload: { user, sessionId },
+    });
   };
 
   const logout = async () => {
-    const sessionId = localStorage.getItem('sessionId');
-
-    if (sessionId) {
-      try {
+    try {
+      const sessionId = localStorage.getItem('sessionId');
+      if (sessionId) {
         await fetch('/api/auth/logout', {
           method: 'POST',
           headers: {
-            'X-Session-Id': sessionId,
+            'x-session-id': sessionId,
           },
         });
-      } catch (error) {
-        console.error('Logout error:', error);
       }
+    } catch (error) {
+      console.error('Logout error:', error);
+    } finally {
+      localStorage.removeItem('sessionId');
+      localStorage.removeItem('user');
+      dispatch({ type: 'LOGOUT' });
     }
-
-    localStorage.removeItem('sessionId');
-    localStorage.removeItem('user');
-
-    setState(prev => ({
-      ...prev,
-      user: null,
-      isLoggedIn: false,
-    }));
   };
 
+  const setCurrentView = (view: 'client' | 'admin') => {
+    dispatch({ type: 'SET_VIEW', payload: view });
+  };
+
+  const updateUser = (user: User) => {
+    localStorage.setItem('user', JSON.stringify(user));
+    dispatch({ type: 'UPDATE_USER', payload: user });
+  };
+
+  // Initialize from localStorage on mount
+  React.useEffect(() => {
+    const sessionId = localStorage.getItem('sessionId');
+    const userStr = localStorage.getItem('user');
+    
+    if (sessionId && userStr) {
+      try {
+        const user = JSON.parse(userStr);
+        dispatch({
+          type: 'LOGIN',
+          payload: { user, sessionId },
+        });
+      } catch (error) {
+        console.error('Failed to parse stored user:', error);
+        localStorage.removeItem('sessionId');
+        localStorage.removeItem('user');
+      }
+    }
+  }, []);
+
   return (
-    <AppStateContext.Provider value={{ state, setCurrentView, login, logout }}>
+    <AppStateContext.Provider
+      value={{
+        state,
+        login,
+        logout,
+        setCurrentView,
+        updateUser,
+      }}
+    >
       {children}
     </AppStateContext.Provider>
   );
-};
+}
 
-export const useAppState = () => {
+export function useAppState() {
   const context = useContext(AppStateContext);
   if (context === undefined) {
-    throw new Error("useAppState must be used within an AppStateProvider");
+    throw new Error('useAppState must be used within an AppStateProvider');
   }
   return context;
-};
+}
 
-// Preset demo users for login simplification in the demo app
+// Demo users for testing (can be removed in production)
 export const demoUsers = {
   client: {
     id: 1,
-    username: "robert",
-    fullName: "Robert Swanson-Neitzel",
-    email: "robert.sn@example.com",
-    role: "client",
-    bondId: "A-20542",
-    profileImageUrl: undefined,
-    phoneNumber: "555-123-4567"
+    username: 'robert',
+    fullName: 'Robert Swanson-Neitzel',
+    email: 'robert.sn@example.com',
+    role: 'client',
+    bondId: 'A-20542',
+    phoneNumber: '555-123-4567',
   },
   admin: {
     id: 2,
-    username: "admin",
-    fullName: "Admin User",
-    email: "admin@bailbonds.com",
-    role: "admin",
-    bondId: "ADMIN-001",
-    profileImageUrl: undefined,
-    phoneNumber: "555-987-6543"
-  }
+    username: 'snorthup',
+    fullName: 'Stephen Northup',
+    email: 'admin@bailbonds.com',
+    role: 'admin',
+    bondId: 'ADMIN-001',
+    phoneNumber: '555-987-6543',
+  },
 };

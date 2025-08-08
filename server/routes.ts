@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { dbStorage as storage } from "./database";
 import { z } from "zod";
 import { writeFile } from "fs/promises";
 import { join } from "path";
@@ -550,6 +550,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid alert data", errors: error.errors });
       }
       return res.status(500).json({ message: "Failed to create alert" });
+    }
+  });
+
+  // Build APK endpoint for admin
+  app.post("/api/build/android", async (req, res) => {
+    try {
+      const { execSync } = require('child_process');
+      const path = require('path');
+      
+      // Build Android APK
+      const buildScript = path.join(process.cwd(), 'build-android.sh');
+      execSync(`chmod +x ${buildScript} && ${buildScript}`, { 
+        stdio: 'inherit',
+        cwd: process.cwd()
+      });
+      
+      res.json({ message: "APK build completed successfully" });
+    } catch (error) {
+      console.error('APK build failed:', error);
+      res.status(500).json({ 
+        message: "APK build failed", 
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
     }
   });
 

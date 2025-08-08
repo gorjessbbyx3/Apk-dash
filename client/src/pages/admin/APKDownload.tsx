@@ -132,19 +132,17 @@ const APKDownload: React.FC = () => {
               </CardHeader>
               <CardContent>
                 <div className="space-y-6">
-                  <div className="flex items-center justify-between">
-                    <div className="space-y-1">
-                      <h3 className="font-medium">Current Version</h3>
-                      <p className="text-sm text-gray-500">1.0.0</p>
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="font-medium">Size</h3>
-                      <p className="text-sm text-gray-500">{apkStatus?.size ? formatFileSize(apkStatus.size) : 'Loading...'}</p>
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="font-medium">Released</h3>
-                      <p className="text-sm text-gray-500">May 19, 2025</p>
-                    </div>
+                  <div className="space-y-2">
+                    <h3 className="font-medium">Current Version</h3>
+                    <p className="text-sm text-gray-500">1.0.0</p>
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="font-medium">Size</h3>
+                    <p className="text-sm text-gray-500">{apkStatus?.size ? formatFileSize(apkStatus.size) : 'Checking...'}</p>
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="font-medium">Status</h3>
+                    <p className="text-sm text-gray-500">{apkStatus?.available ? 'Available' : 'Not Available'}</p>
                   </div>
 
                   <Alert>

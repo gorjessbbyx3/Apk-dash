@@ -1,106 +1,87 @@
 
 import React, { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useLocation } from "wouter";
+import { useAppState } from "@/lib/hooks/useAppState";
 import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Eye, EyeOff, Shield, AlertTriangle } from "lucide-react";
+import { Shield, Eye, EyeOff, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useAppState } from "@/lib/hooks/useAppState";
-
-interface LoginCredentials {
-  username: string;
-  password: string;
-}
 
 const AdminLogin: React.FC = () => {
-  const [credentials, setCredentials] = useState<LoginCredentials>({
-    username: "",
-    password: ""
-  });
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const { toast } = useToast();
   const { login, setCurrentView } = useAppState();
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
 
-  const loginMutation = useMutation({
-    mutationFn: async (data: LoginCredentials) => {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify({ ...data, isMobile: false }),
+        body: JSON.stringify({ username, password, isMobile: false }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Login failed');
+        throw new Error(data.message || "Login failed");
       }
 
-      return response.json();
-    },
-    onSuccess: (user) => {
-      if (user.role !== 'admin') {
-        setError("Access denied. Admin privileges required.");
-        return;
+      if (data.role !== 'admin') {
+        throw new Error("Access denied. Admin credentials required.");
       }
-      
-      login(user);
+
+      // Store session ID for API requests
+      localStorage.setItem('sessionId', data.sessionId);
+
+      login(data);
       setCurrentView("admin");
       toast({
         title: "Login Successful",
-        description: `Welcome back, ${user.fullName}!`,
+        description: `Welcome back, ${data.fullName}!`,
       });
-    },
-    onError: (error: Error) => {
-      setError(error.message);
+      setLocation("/admin/dashboard");
+    } catch (error: any) {
+      setError(error.message || "Invalid credentials");
       toast({
         title: "Login Failed",
-        description: error.message,
+        description: error.message || "Please check your credentials and try again.",
         variant: "destructive",
       });
-    },
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    
-    if (!credentials.username || !credentials.password) {
-      setError("Please enter both username and password");
-      return;
+    } finally {
+      setIsLoading(false);
     }
-
-    loginMutation.mutate(credentials);
-  };
-
-  const handleInputChange = (field: keyof LoginCredentials) => (
-    e: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    setCredentials(prev => ({
-      ...prev,
-      [field]: e.target.value
-    }));
-    if (error) setError("");
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary rounded-full mb-4">
-            <Shield className="w-8 h-8 text-white" />
-          </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Portal</h1>
-          <p className="text-gray-600">Secure access to the administration dashboard</p>
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+      <div className="w-full max-w-md space-y-6">
+        <div className="text-center">
+          <Shield className="mx-auto h-12 w-12 text-primary" />
+          <h2 className="mt-6 text-3xl font-bold text-gray-900">
+            Admin Portal
+          </h2>
+          <p className="mt-2 text-sm text-gray-600">
+            Sign in to access the Northup Bail Bonds admin dashboard
+          </p>
         </div>
 
-        <Card className="shadow-xl border-0">
-          <CardHeader className="space-y-1 pb-6">
-            <CardTitle className="text-2xl text-center">Sign In</CardTitle>
+        <Card>
+          <CardHeader>
+            <CardTitle>Administrator Login</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
@@ -116,11 +97,11 @@ const AdminLogin: React.FC = () => {
                 <Input
                   id="username"
                   type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  disabled={isLoading}
                   placeholder="Enter your username"
-                  value={credentials.username}
-                  onChange={handleInputChange("username")}
-                  className="h-11"
-                  disabled={loginMutation.isPending}
                 />
               </div>
 
@@ -130,11 +111,11 @@ const AdminLogin: React.FC = () => {
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    disabled={isLoading}
                     placeholder="Enter your password"
-                    value={credentials.password}
-                    onChange={handleInputChange("password")}
-                    className="h-11 pr-10"
-                    disabled={loginMutation.isPending}
                   />
                   <Button
                     type="button"
@@ -142,12 +123,12 @@ const AdminLogin: React.FC = () => {
                     size="sm"
                     className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
                     onClick={() => setShowPassword(!showPassword)}
-                    disabled={loginMutation.isPending}
+                    disabled={isLoading}
                   >
                     {showPassword ? (
-                      <EyeOff className="h-4 w-4 text-gray-500" />
+                      <EyeOff className="h-4 w-4" />
                     ) : (
-                      <Eye className="h-4 w-4 text-gray-500" />
+                      <Eye className="h-4 w-4" />
                     )}
                   </Button>
                 </div>
@@ -155,10 +136,10 @@ const AdminLogin: React.FC = () => {
 
               <Button
                 type="submit"
-                className="w-full h-11"
-                disabled={loginMutation.isPending}
+                className="w-full"
+                disabled={isLoading || !username || !password}
               >
-                {loginMutation.isPending ? "Signing in..." : "Sign In"}
+                {isLoading ? "Signing in..." : "Sign In"}
               </Button>
             </form>
 
@@ -173,7 +154,10 @@ const AdminLogin: React.FC = () => {
         <div className="text-center mt-6">
           <Button
             variant="link"
-            onClick={() => setCurrentView("client")}
+            onClick={() => {
+              setCurrentView("client");
+              setLocation("/");
+            }}
             className="text-gray-600 hover:text-gray-900"
           >
             ← Back to Client Portal

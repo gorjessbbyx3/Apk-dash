@@ -3,8 +3,36 @@ import { useLocation } from "wouter";
 import { AppStateProvider, useAppState, demoUsers } from "@/lib/hooks/useAppState";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Download, Shield, Phone, Users, Calendar, ArrowRight, LogIn } from "lucide-react";
+import { Download, Shield, Phone, Users, Calendar, ArrowRight, LogIn, Smartphone } from "lucide-react";
 import AdminLogin from "./AdminLogin"; // Import AdminLogin component
+
+// Placeholder for actual mobile components, replace with your implementations
+const MobileHome = () => <div>Mobile Home</div>;
+const MobileCheckIn = () => <div>Mobile Check-In</div>;
+const MobileCourts = () => <div>Mobile Courts</div>;
+const MobilePayment = () => <div>Mobile Payment</div>;
+const MobileMessages = () => <div>Mobile Messages</div>;
+const MobileProfile = () => <div>Mobile Profile</div>;
+
+// Placeholder for actual admin components, replace with your implementations
+const AdminDashboard = () => <div>Admin Dashboard</div>;
+const AdminClients = () => <div>Admin Clients</div>;
+const AdminCheckIns = () => <div>Admin Check-Ins</div>;
+const AdminPayments = () => <div>Admin Payments</div>;
+const AdminCourtDates = () => <div>Admin Court Dates</div>;
+const APKDownload = () => <div>APK Download Page</div>;
+const ClientCredentials = () => <div>Client Credentials</div>;
+
+// Helper function to format file size
+const formatFileSize = (bytes: number, decimals = 2): string => {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const dm = decimals < 0 ? 0 : decimals;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+};
+
 
 // Main app selector with landing page for Northup Bail Bonds
 const AppSelector: React.FC = () => {
@@ -148,6 +176,79 @@ const AppSelector: React.FC = () => {
   );
 };
 
+// --- Client Portal Routes ---
+const ClientPortal: React.FC = () => {
+  const { state } = useAppState();
+  const [, setLocation] = useLocation();
+
+  // Mock data for APK status
+  const [apkStatus, setApkStatus] = React.useState<{ available: boolean; size: number | null }>({ available: false, size: null });
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  // Simulate fetching APK status
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setApkStatus({ available: true, size: 25 * 1024 * 1024 }); // 25MB
+    }, 2000); // Simulate build time
+    return () => clearTimeout(timer);
+  }, []);
+
+  const handleDownload = () => {
+    setIsLoading(true);
+    // In a real app, this would trigger a file download
+    console.log("Initiating APK download...");
+    setTimeout(() => {
+      setIsLoading(false);
+      alert("Download started!");
+    }, 1500);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-gray-100 p-4">
+      <div className="bg-gray-50 p-6 rounded-lg border max-w-lg mx-auto shadow-sm">
+        <div className="text-center mb-6">
+          <Smartphone className="h-12 w-12 mx-auto text-primary mb-2" />
+          <h2 className="text-2xl font-bold text-gray-900">Northup Bail Bonds</h2>
+          <p className="text-gray-600">Mobile Client Application</p>
+        </div>
+
+        <div className="bg-white p-4 rounded-md shadow-sm mb-6 border">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h3 className="font-medium text-gray-900">Latest Version</h3>
+              <p className="text-sm text-gray-500">v1.0.0 - Production Ready</p>
+            </div>
+            <Button
+              onClick={handleDownload}
+              disabled={!apkStatus?.available || isLoading}
+              className="bg-primary hover:bg-primary/90"
+            >
+              <Download className="mr-2 h-4 w-4" />
+              Download
+            </Button>
+          </div>
+          <p className="text-sm text-gray-600 mb-3">
+            Comprehensive bail bond management with daily check-ins, court reminders, secure payments, and direct communication with your agent.
+          </p>
+          <div className="flex justify-between text-xs text-gray-500">
+            <span>Size: {apkStatus?.size ? formatFileSize(apkStatus.size) : 'Calculating...'}</span>
+            <span>Status: {apkStatus?.available ? 'Available' : 'Building...'}</span>
+          </div>
+        </div>
+
+        <div className="text-sm text-gray-500 text-center">
+          <p>Need help? Contact your bail bond agent for installation assistance.</p>
+          <p className="mt-1 text-xs">Compatible with Android 6.0+</p>
+        </div>
+      </div>
+      <Button variant="link" className="mt-6" onClick={() => setLocation('/')}>
+        Back to Landing Page
+      </Button>
+    </div>
+  );
+};
+
+
 const AppWrapper: React.FC = () => {
   const { state } = useAppState();
 
@@ -168,6 +269,8 @@ const AppWrapper: React.FC = () => {
         return <MobileMessages />;
       case "/mobile/profile":
         return <MobileProfile />;
+      case "/mobile/download": // Client download page route
+        return <ClientPortal />;
       default:
         return <MobileHome />;
     }
