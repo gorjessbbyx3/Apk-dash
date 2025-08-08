@@ -20,38 +20,51 @@ const MobilePayment: React.FC = () => {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const { state } = useAppState();
-  
+
   const [amount, setAmount] = useState("250.00");
   const [paymentDate, setPaymentDate] = useState(formatDate(new Date()));
   const [paymentMethod, setPaymentMethod] = useState("Money Order");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+  const [receiptImage, setReceiptImage] = useState<File | null>(null); // Added state for receipt image
+
   function formatDate(date: Date): string {
     return date.toISOString().split('T')[0];
   }
-  
+
   const handleBack = () => {
     setLocation("/mobile/home");
   };
-  
+
   const handleSubmitReceipt = async () => {
     if (!state.user) return;
-    
+    if (!receiptImage) {
+      toast({
+        title: "Missing Receipt",
+        description: "Please upload a receipt image.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setIsSubmitting(true);
-    
+
     try {
       // Convert receipt image to base64
       const formData = new FormData();
       formData.append('receipt', receiptImage);
-      
+
       // Upload receipt first
       const uploadResponse = await fetch('/api/upload', {
         method: 'POST',
         body: formData
       });
-      
+
+      if (!uploadResponse.ok) {
+        throw new Error(`Receipt upload failed with status ${uploadResponse.status}`);
+      }
+
       const { receiptUrl } = await uploadResponse.json();
-      
+
       // Send payment data to API
       await apiRequest("POST", "/api/payments", {
         userId: state.user.id,
@@ -66,13 +79,13 @@ const MobilePayment: React.FC = () => {
           userAgent: navigator.userAgent
         }
       });
-      
+
       toast({
         title: "Payment receipt submitted",
         description: "Your payment is pending verification",
         variant: "default",
       });
-      
+
       // Redirect back to home
       setTimeout(() => {
         setLocation("/mobile/home");
@@ -81,14 +94,20 @@ const MobilePayment: React.FC = () => {
       console.error("Payment submission failed:", error);
       toast({
         title: "Submission failed",
-        description: "Please try again",
+        description: "Please try again.",
         variant: "destructive",
       });
     } finally {
       setIsSubmitting(false);
     }
   };
-  
+
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files && event.target.files[0]) {
+      setReceiptImage(event.target.files[0]);
+    }
+  };
+
   return (
     <MobileLayout 
       title="Upload Receipt" 
@@ -142,19 +161,35 @@ const MobilePayment: React.FC = () => {
           </Select>
         </div>
       </MobileCard>
-      
+
       {/* Receipt Upload */}
       <MobileCard title="Upload Receipt Image">
-        <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 flex flex-col items-center justify-center mb-4" style={{ minHeight: "200px" }}>
-          <ImagePlus className="text-gray-400 h-12 w-12 mb-2" />
-          <p className="text-sm text-gray-500 text-center mb-2">Tap to upload a photo of your receipt</p>
-          <p className="text-xs text-gray-400 text-center">Supported formats: JPG, PNG</p>
-        </div>
-        
+        <label htmlFor="receipt-upload" className="cursor-pointer">
+          <div className="border-2 border-dashed border-gray-300 rounded-lg p-4 flex flex-col items-center justify-center mb-4" style={{ minHeight: "200px" }}>
+            {receiptImage ? (
+              <img src={URL.createObjectURL(receiptImage)} alt="Receipt Preview" className="max-h-full max-w-full object-contain"/>
+            ) : (
+              <>
+                <ImagePlus className="text-gray-400 h-12 w-12 mb-2" />
+                <p className="text-sm text-gray-500 text-center mb-2">Tap to upload a photo of your receipt</p>
+                <p className="text-xs text-gray-400 text-center">Supported formats: JPG, PNG</p>
+              </>
+            )}
+          </div>
+        </label>
+        <Input 
+          id="receipt-upload"
+          type="file" 
+          accept="image/png, image/jpeg"
+          className="hidden"
+          onChange={handleImageUpload}
+        />
+
         <div className="flex space-x-3 mb-4">
           <Button 
             variant="outline" 
             className="flex-1 flex items-center justify-center"
+            onClick={() => document.getElementById('receipt-upload')?.click()}
           >
             <Camera className="h-4 w-4 mr-1" />
             <span className="text-sm">Camera</span>
@@ -162,17 +197,18 @@ const MobilePayment: React.FC = () => {
           <Button 
             variant="outline" 
             className="flex-1 flex items-center justify-center"
+            onClick={() => document.getElementById('receipt-upload')?.click()}
           >
             <ImagePlus className="h-4 w-4 mr-1" />
             <span className="text-sm">Gallery</span>
           </Button>
         </div>
-        
+
         <Button 
           className="w-full" 
           variant="secondary"
           onClick={handleSubmitReceipt}
-          disabled={isSubmitting}
+          disabled={isSubmitting || !receiptImage}
         >
           {isSubmitting ? "Submitting..." : "Submit Receipt"}
         </Button>

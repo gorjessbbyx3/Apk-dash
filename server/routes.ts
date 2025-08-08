@@ -50,33 +50,33 @@ const requestLogger = (req: Request, res: Response, next: Function) => {
   const url = req.url;
   const userAgent = req.get('User-Agent') || 'Unknown';
   const ip = req.ip || req.connection.remoteAddress || 'Unknown';
-  
+
   res.on('finish', () => {
     const duration = Date.now() - start;
     const status = res.statusCode;
     console.log(`${new Date().toISOString()} - ${method} ${url} ${status} ${duration}ms - ${ip} - ${userAgent}`);
   });
-  
+
   next();
 };
 
 // Error handling middleware
 const handleError = (error: any, req: Request, res: Response, next: Function) => {
   console.error(`${new Date().toISOString()} - Error:`, error);
-  
+
   if (error.name === 'ValidationError') {
     return res.status(400).json({ 
       message: 'Validation error', 
       errors: error.errors 
     });
   }
-  
+
   if (error.name === 'UnauthorizedError') {
     return res.status(401).json({ 
       message: 'Authentication required' 
     });
   }
-  
+
   return res.status(500).json({ 
     message: 'Internal server error',
     ...(process.env.NODE_ENV === 'development' && { error: error.message })
@@ -87,7 +87,7 @@ const handleError = (error: any, req: Request, res: Response, next: Function) =>
 const requireAuth = (allowedRoles: string[] = []) => {
   return (req: Request, res: Response, next: Function) => {
     const sessionId = req.headers['x-session-id'] as string;
-    
+
     if (!sessionId) {
       return res.status(401).json({ message: "Authentication required" });
     }
@@ -111,10 +111,10 @@ const requireAuth = (allowedRoles: string[] = []) => {
 
     // Update last activity
     session.lastActivity = new Date();
-    
+
     // Add user info to request
     (req as any).user = { id: session.userId, role: session.role };
-    
+
     next();
   };
 };
@@ -160,6 +160,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sessionId: sessionId
       });
     } catch (error) {
+      console.error("Login error:", error);
       return res.status(500).json({ message: "Server error" });
     }
   });
@@ -185,6 +186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid user data", errors: error.errors });
       }
+      console.error("Error creating user:", error);
       return res.status(500).json({ message: "Failed to create user" });
     }
   });
@@ -206,6 +208,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       return res.json(sanitizedUsers);
     } catch (error) {
+      console.error("Error fetching users:", error);
       return res.status(500).json({ message: "Failed to fetch users" });
     }
   });
@@ -234,6 +237,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         phoneNumber: user.phoneNumber
       });
     } catch (error) {
+      console.error(`Error fetching user ${req.params.id}:`, error);
       return res.status(500).json({ message: "Failed to fetch user" });
     }
   });
@@ -260,6 +264,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid check-in data", errors: error.errors });
       }
+      console.error("Error creating check-in:", error);
       return res.status(500).json({ message: "Failed to create check-in" });
     }
   });
@@ -287,6 +292,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       return res.json(checkInsWithUserData);
     } catch (error) {
+      console.error("Error fetching check-ins:", error);
       return res.status(500).json({ message: "Failed to fetch check-ins" });
     }
   });
@@ -301,6 +307,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const checkIns = await storage.getCheckInsByUserId(userId);
       return res.json(checkIns);
     } catch (error) {
+      console.error(`Error fetching check-ins for user ${req.params.userId}:`, error);
       return res.status(500).json({ message: "Failed to fetch user's check-ins" });
     }
   });
@@ -325,6 +332,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid court date data", errors: error.errors });
       }
+      console.error("Error creating court date:", error);
       return res.status(500).json({ message: "Failed to create court date" });
     }
   });
@@ -336,6 +344,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       return res.json(upcomingCourtDates);
     } catch (error) {
+      console.error("Error fetching upcoming court dates:", error);
       return res.status(500).json({ message: "Failed to fetch upcoming court dates" });
     }
   });
@@ -350,6 +359,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const courtDates = await storage.getCourtDatesByUserId(userId);
       return res.json(courtDates);
     } catch (error) {
+      console.error(`Error fetching court dates for user ${req.params.userId}:`, error);
       return res.status(500).json({ message: "Failed to fetch user's court dates" });
     }
   });
@@ -362,7 +372,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "No receipt file uploaded" });
       }
 
-      const receiptFile = req.files.receipt;
+      const receiptFile = req.files.receipt as any; // Assuming req.files is not typed correctly
       const timestamp = Date.now();
       const filename = `receipt_${timestamp}_${receiptFile.name}`;
       const filepath = join("uploads/receipts", filename);
@@ -395,6 +405,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid payment data", errors: error.errors });
       }
+      console.error("Error creating payment:", error);
       return res.status(500).json({ message: "Failed to create payment" });
     }
   });
@@ -409,6 +420,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const payments = await storage.getPaymentsByUserId(userId);
       return res.json(payments);
     } catch (error) {
+      console.error(`Error fetching payments for user ${req.params.userId}:`, error);
       return res.status(500).json({ message: "Failed to fetch user's payments" });
     }
   });
@@ -432,6 +444,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       return res.json(updatedPayment);
     } catch (error) {
+      console.error(`Error updating payment status for payment ${req.params.id}:`, error);
       return res.status(500).json({ message: "Failed to update payment status" });
     }
   });
@@ -444,13 +457,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       return res.json(alerts);
     } catch (error) {
+      console.error("Error fetching recent alerts:", error);
       return res.status(500).json({ message: "Failed to fetch recent alerts" });
     }
   });
 
-  app.get("/api/users/:userId/alerts", async (req, res) => {
+  // Get user alerts endpoint
+  app.get("/api/users/:id/alerts", async (req, res) => {
     try {
-      const userId = parseInt(req.params.userId);
+      const userId = parseInt(req.params.id);
       if (isNaN(userId)) {
         return res.status(400).json({ message: "Invalid user ID" });
       }
@@ -458,7 +473,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const alerts = await storage.getAlertsByUserId(userId);
       return res.json(alerts);
     } catch (error) {
-      return res.status(500).json({ message: "Failed to fetch user's alerts" });
+      console.error("Error fetching user alerts:", error);
+      return res.status(500).json({ message: "Failed to fetch user alerts" });
     }
   });
 
@@ -476,6 +492,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       return res.json(updatedAlert);
     } catch (error) {
+      console.error(`Error marking alert ${req.params.id} as read:`, error);
       return res.status(500).json({ message: "Failed to mark alert as read" });
     }
   });
@@ -490,7 +507,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get check-ins from last 30 days
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      
+
       const recentCheckIns = await storage.getRecentCheckIns(1000);
       const complianceRate = recentCheckIns.length > 0 
         ? Math.round((recentCheckIns.filter(ci => ci.verified || ci.isWithinZone).length / recentCheckIns.length) * 100)
@@ -507,7 +524,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get upcoming court dates (next 7 days)
       const upcomingCourtDates = await storage.getUpcomingCourtDates(7);
-      
+
       return res.json({
         totalClients,
         complianceRate,
@@ -518,6 +535,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         missedCheckInsChange: 0 // Would need historical data
       });
     } catch (error) {
+      console.error("Error fetching dashboard statistics:", error);
       return res.status(500).json({ message: "Failed to fetch dashboard statistics" });
     }
   });
@@ -589,6 +607,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid alert data", errors: error.errors });
       }
+      console.error("Error creating alert:", error);
       return res.status(500).json({ message: "Failed to create alert" });
     }
   });
@@ -598,14 +617,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { execSync } = require('child_process');
       const path = require('path');
-      
+
       // Build Android APK
       const buildScript = path.join(process.cwd(), 'build-android.sh');
       execSync(`chmod +x ${buildScript} && ${buildScript}`, { 
         stdio: 'inherit',
         cwd: process.cwd()
       });
-      
+
       res.json({ message: "APK build completed successfully" });
     } catch (error) {
       console.error('APK build failed:', error);
@@ -620,18 +639,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/download/app.apk", (req, res) => {
     const fs = require('fs');
     const path = require('path');
-    
+
     const apkPath = path.join(process.cwd(), "client/android/app/build/outputs/apk/release/app-release.apk");
-    
+
     if (fs.existsSync(apkPath)) {
       const stat = fs.statSync(apkPath);
-      
+
       res.writeHead(200, {
         'Content-Type': 'application/vnd.android.package-archive',
         'Content-Length': stat.size,
         'Content-Disposition': 'attachment; filename="BondTracker-Admin.apk"'
       });
-      
+
       const readStream = fs.createReadStream(apkPath);
       readStream.pipe(res);
     } else {
@@ -647,18 +666,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/download/client-app.apk", (req, res) => {
     const fs = require('fs');
     const path = require('path');
-    
+
     const apkPath = path.join(process.cwd(), "client/android/app/build/outputs/apk/release/app-release.apk");
-    
+
     if (fs.existsSync(apkPath)) {
       const stat = fs.statSync(apkPath);
-      
+
       res.writeHead(200, {
         'Content-Type': 'application/vnd.android.package-archive',
         'Content-Length': stat.size,
         'Content-Disposition': 'attachment; filename="BondTracker-Client.apk"'
       });
-      
+
       const readStream = fs.createReadStream(apkPath);
       readStream.pipe(res);
     } else {

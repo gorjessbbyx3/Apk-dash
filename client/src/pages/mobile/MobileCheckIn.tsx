@@ -14,79 +14,90 @@ const MobileCheckIn: React.FC = () => {
   const { state } = useAppState();
   const [verificationMethod, setVerificationMethod] = useState<"face" | "fingerprint">("face");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   const handleBack = () => {
     setLocation("/mobile/home");
   };
-  
+
   const handleSubmitCheckIn = async () => {
     if (!state.user) return;
-    
+
     setIsSubmitting(true);
-    
+
     try {
-      // Watch location changes
-      const watchId = navigator.geolocation.watchPosition(
-        async (position) => {
+      // Get current position with high accuracy
+      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
         if (!navigator.geolocation) {
           reject(new Error("Geolocation is not supported by this device"));
           return;
         }
-        
+
         navigator.geolocation.getCurrentPosition(resolve, reject, {
           enableHighAccuracy: true,
-          timeout: 5000,
+          timeout: 10000, // Increased timeout to 10 seconds
           maximumAge: 0
         });
       });
-      
-      const { latitude, longitude } = position.coords;
-      
+
+      const { latitude, longitude, accuracy } = position.coords;
+
       // In a production app, we would reverse geocode to get the address
       // For now, we'll use coordinates as the address
       const locationAddress = `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
-      
+
       // In a real app we would check if this location is within an allowed zone
       // For this demo, we'll consider it in the zone if it's a valid location
-      const isWithinZone = true;
-      
+      const isWithinZone = true; // Placeholder for actual zone check
+
       // Send check-in data to API
       await apiRequest("POST", "/api/check-ins", {
         userId: state.user.id,
         timestamp: new Date(),
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
+        latitude,
+        longitude,
         locationAddress,
         isWithinZone,
         verificationMethod,
         verified: true,
-        accuracy: position.coords.accuracy,
-        speed: position.coords.speed,
+        accuracy,
+        speed: position.coords.speed ?? 0, // Handle potential undefined speed
         isLive: true
       });
-      
+
       toast({
         title: "Check-in complete",
         description: "Your location has been verified and recorded",
         variant: "default",
       });
-      
+
       // Redirect back to home
       setTimeout(() => {
         setLocation("/mobile/home");
       }, 1500);
-    } catch (error) {
+    } catch (error: any) { // Catching 'any' for broader error handling
       console.error("Check-in failed:", error);
+      // Provide more specific error messages if possible
+      let errorMessage = "Please try again.";
+      if (error.message.includes("Only secure origins are allowed")) {
+        errorMessage = "Geolocation requires a secure context (HTTPS).";
+      } else if (error.message.includes("User denied Geolocation")) {
+        errorMessage = "Geolocation permission denied. Please allow location access.";
+      } else if (error.message.includes("Timeout expired")) {
+        errorMessage = "Geolocation request timed out. Please try again.";
+      } else if (error.code === 3) { // Geolocation error code for timeout
+        errorMessage = "Geolocation request timed out. Please try again.";
+      }
+      
       toast({
         title: "Check-in failed",
-        description: "Please try again",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
       setIsSubmitting(false);
     }
   };
-  
+
   return (
     <MobileLayout 
       title="Daily Check-in" 
@@ -113,7 +124,7 @@ const MobileCheckIn: React.FC = () => {
           </div>
         </div>
       </div>
-      
+
       {/* Location Info */}
       <MobileCard title="Your Location">
         <p className="text-gray-600 text-sm">123 Main Street, Anytown, CA 12345</p>
@@ -122,7 +133,7 @@ const MobileCheckIn: React.FC = () => {
           <p className="text-xs text-accent">Within allowed check-in area</p>
         </div>
       </MobileCard>
-      
+
       {/* Verification Method */}
       <MobileCard title="Verify Your Identity">
         <div className="flex space-x-4 mb-4">
@@ -136,7 +147,7 @@ const MobileCheckIn: React.FC = () => {
             <Frown className="mb-1 h-5 w-5" />
             <span className="text-xs font-medium">Face ID</span>
           </Button>
-          
+
           <Button 
             variant={verificationMethod === "fingerprint" ? "default" : "outline"}
             className={`flex-1 flex flex-col items-center justify-center py-5 ${
@@ -148,7 +159,7 @@ const MobileCheckIn: React.FC = () => {
             <span className="text-xs font-medium">Fingerprint</span>
           </Button>
         </div>
-        
+
         <Button 
           className="w-full" 
           onClick={handleSubmitCheckIn}

@@ -1,22 +1,33 @@
 import React, { ReactNode } from "react";
+import { useLocation } from "wouter";
+import { ArrowLeft } from "lucide-react";
 import StatusBar from "./StatusBar";
 import BottomNavigation from "./BottomNavigation";
 
 interface MobileLayoutProps {
   children: ReactNode;
   title?: string;
-  showBackButton?: boolean;
+  showBack?: boolean;
   onBack?: () => void;
   hideBottomNav?: boolean;
 }
 
-const MobileLayout: React.FC<MobileLayoutProps> = ({ 
+export const MobileLayout: React.FC<MobileLayoutProps> = ({ 
   children, 
   title, 
-  showBackButton = false, 
+  showBack = false, 
   onBack, 
   hideBottomNav = false 
 }) => {
+  const [, setLocation] = useLocation();
+
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+    } else {
+      setLocation('/mobile');
+    }
+  };
   return (
     <div className="flex justify-center min-h-screen bg-gray-100">
       <div className="mobile-view bg-gray-50 relative max-w-[414px] border-[10px] border-gray-200 rounded-[36px] p-5 pt-6 overflow-y-auto h-[740px]">
@@ -25,15 +36,15 @@ const MobileLayout: React.FC<MobileLayoutProps> = ({
         <StatusBar />
         
         {/* Header */}
-        {(title || showBackButton) && (
+        {(title || showBack) && (
           <div className="mb-5">
             <div className="flex items-center">
-              {showBackButton && (
+              {showBack && (
                 <button 
                   className="mr-2 h-8 w-8 flex items-center justify-center rounded-full hover:bg-gray-100" 
-                  onClick={onBack}
+                  onClick={handleBack}
                 >
-                  <span className="material-icons">arrow_back</span>
+                  <ArrowLeft className="h-4 w-4" />
                 </button>
               )}
               {title && (

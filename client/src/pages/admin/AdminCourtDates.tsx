@@ -39,17 +39,17 @@ import { queryClient } from "@/lib/queryClient";
 
 const AdminCourtDates: React.FC = () => {
   const [showAddDialog, setShowAddDialog] = useState(false);
-  
+
   // Fetch court dates
   const { data: courtDates, isLoading: courtDatesLoading } = useQuery({
     queryKey: ['/api/court-dates/upcoming'],
   });
-  
+
   // Fetch clients for the dropdown
   const { data: clients } = useQuery({
     queryKey: ['/api/users'],
   });
-  
+
   const courtDateSchema = z.object({
     userId: z.string(),
     title: z.string().min(3, "Title is required"),
@@ -58,7 +58,7 @@ const AdminCourtDates: React.FC = () => {
     location: z.string().min(3, "Location is required"),
     description: z.string().optional(),
   });
-  
+
   const form = useForm<z.infer<typeof courtDateSchema>>({
     resolver: zodResolver(courtDateSchema),
     defaultValues: {
@@ -70,12 +70,12 @@ const AdminCourtDates: React.FC = () => {
       description: "",
     },
   });
-  
+
   const onSubmit = async (data: z.infer<typeof courtDateSchema>) => {
     try {
       // Combine date and time into a single ISO date string
       const dateTime = new Date(`${data.date}T${data.time}`);
-      
+
       await apiRequest("POST", "/api/court-dates", {
         userId: parseInt(data.userId),
         date: dateTime.toISOString(),
@@ -84,7 +84,7 @@ const AdminCourtDates: React.FC = () => {
         description: data.description,
         notificationSent: false,
       });
-      
+
       setShowAddDialog(false);
       form.reset();
       queryClient.invalidateQueries({ queryKey: ['/api/court-dates/upcoming'] });
@@ -92,36 +92,36 @@ const AdminCourtDates: React.FC = () => {
       console.error("Failed to add court date:", error);
     }
   };
-  
+
   // Format days away
   const formatDaysAway = (dateString: string) => {
     const today = new Date();
     const courtDate = new Date(dateString);
-    
+
     // Reset time part for accurate day calculation
     today.setHours(0, 0, 0, 0);
     courtDate.setHours(0, 0, 0, 0);
-    
+
     const diffTime = courtDate.getTime() - today.getTime();
     const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 0) return "Today";
     if (diffDays === 1) return "Tomorrow";
     if (diffDays < 0) return `${Math.abs(diffDays)} days ago`;
     return `${diffDays} days away`;
   };
-  
+
   // Get status badge based on days away
   const getStatusBadge = (dateString: string) => {
     const today = new Date();
     const courtDate = new Date(dateString);
-    
+
     today.setHours(0, 0, 0, 0);
     courtDate.setHours(0, 0, 0, 0);
-    
+
     const diffTime = courtDate.getTime() - today.getTime();
     const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays < 0) {
       return <Badge className="bg-gray-100 text-gray-600 hover:bg-gray-200">Past</Badge>;
     } else if (diffDays <= 7) {
@@ -132,7 +132,7 @@ const AdminCourtDates: React.FC = () => {
       return <Badge className="bg-emerald-100 text-emerald-600 hover:bg-emerald-200">Scheduled</Badge>;
     }
   };
-  
+
   const courtDatesColumns = [
     {
       key: "user",
@@ -166,7 +166,7 @@ const AdminCourtDates: React.FC = () => {
       title: "Date & Time",
       render: (value: any, row: any) => {
         if (!row.courtDate?.date) return "Unknown";
-        
+
         const date = new Date(row.courtDate.date);
         return (
           <div>
@@ -206,7 +206,7 @@ const AdminCourtDates: React.FC = () => {
       ),
     },
   ];
-  
+
   return (
     <AdminLayout title="Court Date Management">
       <div className="mb-6 flex justify-between">
@@ -218,7 +218,7 @@ const AdminCourtDates: React.FC = () => {
           Add Court Date
         </Button>
       </div>
-      
+
       {/* Court Dates Table */}
       {courtDatesLoading ? (
         <div className="text-center py-8">Loading court dates...</div>
@@ -242,7 +242,7 @@ const AdminCourtDates: React.FC = () => {
           searchPlaceholder="Search court dates..."
         />
       )}
-      
+
       {/* Add Court Date Dialog */}
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContent className="sm:max-w-[525px]">
@@ -278,7 +278,7 @@ const AdminCourtDates: React.FC = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="title"
@@ -292,7 +292,7 @@ const AdminCourtDates: React.FC = () => {
                   </FormItem>
                 )}
               />
-              
+
               <div className="grid grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -310,7 +310,7 @@ const AdminCourtDates: React.FC = () => {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="time"
@@ -328,7 +328,7 @@ const AdminCourtDates: React.FC = () => {
                   )}
                 />
               </div>
-              
+
               <FormField
                 control={form.control}
                 name="location"
@@ -342,7 +342,7 @@ const AdminCourtDates: React.FC = () => {
                   </FormItem>
                 )}
               />
-              
+
               <FormField
                 control={form.control}
                 name="description"
@@ -360,7 +360,7 @@ const AdminCourtDates: React.FC = () => {
                   </FormItem>
                 )}
               />
-              
+
               <DialogFooter className="pt-4">
                 <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)}>
                   Cancel

@@ -29,6 +29,34 @@ const defaultQueryFn = async ({ queryKey }: { queryKey: any }) => {
   return response.json();
 };
 
+export const apiRequest = async (url: string, options: RequestInit = {}) => {
+  const sessionId = localStorage.getItem('sessionId');
+  
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...options.headers,
+  };
+
+  if (sessionId) {
+    headers['x-session-id'] = sessionId;
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+  
+  if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem('sessionId');
+      window.location.href = '/';
+    }
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  }
+  
+  return response.json();
+};
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
