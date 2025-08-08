@@ -9,102 +9,108 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { Download, Upload, Smartphone, QrCode, Info, AlertTriangle, RefreshCw } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 
 const APKDownload: React.FC = () => {
+  const [serverUrl, setServerUrl] = useState(window.location.origin);
   const { toast } = useToast();
-  const [isUploading, setIsUploading] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [apkVersion, setApkVersion] = useState("1.0.0");
-  
-  const validateVersion = (version: string) => {
-    const versionRegex = /^\d+\.\d+\.\d+$/;
-    return versionRegex.test(version);
-  };
-  const [uploadProgress, setUploadProgress] = useState(0);
 
-  // In a production app, this would come from the server
-  const currentApkInfo = {
-    version: "1.0.0",
-    size: "15.4 MB",
-    uploadDate: "May 19, 2025",
-    url: "#download-link" // This would be a real URL in production
-  };
+  // Check APK availability
+  const { data: apkStatus, isLoading, refetch } = useQuery({
+    queryKey: ['/api/download/app.apk'],
+    queryFn: async () => {
+      try {
+        const response = await fetch("/api/download/app.apk", { method: 'HEAD' });
+        return { available: response.ok, size: response.headers.get('content-length') };
+      } catch {
+        return { available: false, size: null };
+      }
+    },
+  });
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      
-      // Validate file type
-      if (!file.name.endsWith('.apk')) {
-        toast({
-          title: "Invalid file type",
-          description: "Please select a valid APK file.",
-          variant: "destructive"
-        });
-        return;
+  const handleDownload = async () => {
+    try {
+      const response = await fetch("/api/download/app.apk");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || "Failed to download APK");
       }
 
-      // Validate file size (100MB max)
-      if (file.size > 100 * 1024 * 1024) {
-        toast({
-          title: "File too large",
-          description: "APK file must be smaller than 100MB.",
-          variant: "destructive"
-        });
-        return;
-      }
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.style.display = "none";
+      a.href = url;
+      a.download = "BondTracker.apk";
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
 
-      setFile(file);
       toast({
-        title: "File selected",
-        description: `${file.name} (${(file.size / (1024 * 1024)).toFixed(2)}MB)`
+        title: "Download Started",
+        description: "The APK file is being downloaded.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Download Failed",
+        description: error.message || "Could not download the APK file.",
+        variant: "destructive",
       });
     }
   };
 
-  const handleUpload = () => {
-    if (!file) {
+  const handleBuildAPK = async () => {
+    try {
       toast({
-        title: "No file selected",
-        description: "Please select an APK file to upload.",
-        variant: "destructive"
+        title: "Building APK",
+        description: "Starting APK build process...",
       });
-      return;
-    }
 
-    if (!validateVersion(apkVersion)) {
+      const response = await fetch("/api/build/android", { method: 'POST' });
+      if (!response.ok) {
+        throw new Error("Build failed");
+      }
+
+      // Refetch APK status after build
+      setTimeout(() => {
+        refetch();
+      }, 2000);
+
       toast({
-        title: "Invalid version",
-        description: "Version must be in format X.Y.Z (e.g. 1.0.0)",
-        variant: "destructive"
+        title: "Build Complete",
+        description: "APK has been built successfully.",
       });
-      return;
+    } catch (error) {
+      toast({
+        title: "Build Failed",
+        description: "Could not build the APK.",
+        variant: "destructive",
+      });
     }
-
-    // Simulate upload progress
-    setIsUploading(true);
-    const interval = setInterval(() => {
-      setUploadProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setIsUploading(false);
-          toast({
-            title: "Upload complete",
-            description: `APK version ${apkVersion} has been uploaded successfully.`
-          });
-          return 0;
-        }
-        return prev + 10;
-      });
-    }, 500);
   };
 
   const generateQRCode = () => {
-    // In a real app, this would generate a QR code for the APK download
+    const downloadUrl = `${serverUrl}/api/download/app.apk`;
+
+    // Create QR code data URL (in production, use a proper QR code library)
+    const qrData = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(downloadUrl)}`;
+
+    // Open QR code in new window
+    window.open(qrData, '_blank');
+
     toast({
       title: "QR Code Generated",
-      description: "Scan this code with a mobile device to download the app."
+      description: "QR code for APK download opened in new tab.",
     });
+  };
+
+  const formatFileSize = (bytes: string | null) => {
+    if (!bytes) return 'Unknown size';
+    const size = parseInt(bytes);
+    if (size < 1024) return `${size} bytes`;
+    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
   };
 
   return (
@@ -129,15 +135,15 @@ const APKDownload: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <div className="space-y-1">
                       <h3 className="font-medium">Current Version</h3>
-                      <p className="text-sm text-gray-500">{currentApkInfo.version}</p>
+                      <p className="text-sm text-gray-500">1.0.0</p>
                     </div>
                     <div className="space-y-1">
                       <h3 className="font-medium">Size</h3>
-                      <p className="text-sm text-gray-500">{currentApkInfo.size}</p>
+                      <p className="text-sm text-gray-500">{apkStatus?.size ? formatFileSize(apkStatus.size) : 'Loading...'}</p>
                     </div>
                     <div className="space-y-1">
                       <h3 className="font-medium">Released</h3>
-                      <p className="text-sm text-gray-500">{currentApkInfo.uploadDate}</p>
+                      <p className="text-sm text-gray-500">May 19, 2025</p>
                     </div>
                   </div>
 
@@ -151,14 +157,15 @@ const APKDownload: React.FC = () => {
                   </Alert>
 
                   <div className="flex flex-col gap-4">
-                    <Button 
-                      className="w-full" 
-                      onClick={() => window.location.href = '/api/download/app.apk'}
+                    <Button
+                      className="w-full"
+                      onClick={handleDownload}
+                      disabled={!apkStatus?.available || isLoading}
                     >
                       <Download className="mr-2 h-4 w-4" />
-                      Download APK ({currentApkInfo.size})
+                      Download APK ({apkStatus?.size ? formatFileSize(apkStatus.size) : 'N/A'})
                     </Button>
-                    <Button variant="outline" onClick={generateQRCode}>
+                    <Button variant="outline" onClick={generateQRCode} disabled={!apkStatus?.available}>
                       <QrCode className="mr-2 h-4 w-4" />
                       Generate QR Code for Download
                     </Button>
@@ -182,34 +189,34 @@ const APKDownload: React.FC = () => {
                       Provide this link to your clients, or have them scan the QR code.
                     </p>
                   </div>
-                  
+
                   <Separator />
-                  
+
                   <div className="space-y-2">
                     <h3 className="font-medium">Step 2: Allow Installation</h3>
                     <p className="text-sm text-gray-600">
                       Go to Settings → Security → Enable "Unknown Sources" or "Install unknown apps."
                     </p>
                   </div>
-                  
+
                   <Separator />
-                  
+
                   <div className="space-y-2">
                     <h3 className="font-medium">Step 3: Install the App</h3>
                     <p className="text-sm text-gray-600">
                       Open the downloaded file and follow the on-screen instructions.
                     </p>
                   </div>
-                  
+
                   <Separator />
-                  
+
                   <div className="space-y-2">
                     <h3 className="font-medium">Step 4: Login Credentials</h3>
                     <p className="text-sm text-gray-600">
                       Provide login credentials to clients from the Client Credentials section.
                     </p>
                   </div>
-                  
+
                   <Alert variant="destructive" className="mt-4">
                     <AlertTriangle className="h-4 w-4" />
                     <AlertTitle>Important</AlertTitle>
@@ -236,14 +243,14 @@ const APKDownload: React.FC = () => {
                   <h2 className="text-2xl font-bold">Northup Bail Bonds</h2>
                   <p className="text-gray-500">Mobile Client Application</p>
                 </div>
-                
+
                 <div className="bg-white p-4 rounded shadow-sm mb-6">
                   <div className="flex justify-between items-center mb-4">
                     <div>
                       <h3 className="font-medium">Current Version</h3>
-                      <p className="text-sm text-gray-500">{currentApkInfo.version}</p>
+                      <p className="text-sm text-gray-500">1.0.0</p>
                     </div>
-                    <Button>
+                    <Button onClick={handleDownload} disabled={!apkStatus?.available || isLoading}>
                       <Download className="mr-2 h-4 w-4" />
                       Download
                     </Button>
@@ -252,7 +259,7 @@ const APKDownload: React.FC = () => {
                     This app helps you manage your bail bond requirements with daily check-ins, court date reminders, and payment submissions.
                   </p>
                 </div>
-                
+
                 <div className="text-sm text-gray-500 text-center">
                   <p>If you have any issues installing the app, please contact your bail bond agent.</p>
                 </div>
@@ -273,59 +280,37 @@ const APKDownload: React.FC = () => {
               <div className="space-y-6">
                 <div className="space-y-2">
                   <Label htmlFor="version">Version Number</Label>
-                  <Input 
-                    id="version" 
-                    value={apkVersion} 
-                    onChange={(e) => setApkVersion(e.target.value)} 
-                    placeholder="1.0.0" 
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="apk-file">APK File</Label>
                   <Input
-                    id="apk-file"
-                    type="file"
-                    accept=".apk"
-                    onChange={handleFileChange}
+                    id="version"
+                    value="1.0.0" // Hardcoded version, should be dynamic
+                    placeholder="1.0.0"
+                    readOnly // Make version read-only, as it's managed by build process
                   />
-                  <p className="text-xs text-gray-500">Select an APK file to upload (maximum size: 100MB)</p>
                 </div>
-                
-                {isUploading && (
+
+                <div className="space-y-2">
+                  <Label htmlFor="apk-file">Build APK</Label>
+                  <Button onClick={handleBuildAPK} disabled={isLoading}>
+                    <Upload className="mr-2 h-4 w-4" />
+                    Build and Upload New APK
+                  </Button>
+                  <p className="text-xs text-gray-500">
+                    This will build a new Android APK and make it available for download.
+                  </p>
+                </div>
+
+                {isLoading && (
                   <div className="space-y-2">
                     <div className="flex justify-between">
-                      <Label>Upload Progress</Label>
-                      <span className="text-sm">{uploadProgress}%</span>
+                      <Label>Build Progress</Label>
+                      <span className="text-sm">Building...</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2.5">
-                      <div 
-                        className="bg-primary h-2.5 rounded-full" 
-                        style={{ width: `${uploadProgress}%` }}
-                      ></div>
+                      <div className="bg-primary h-2.5 rounded-full animate-pulse"></div>
                     </div>
                   </div>
                 )}
-                
-                <div className="flex justify-end">
-                  <Button 
-                    onClick={handleUpload} 
-                    disabled={!file || isUploading}
-                  >
-                    {isUploading ? (
-                      <>
-                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                        Uploading...
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="mr-2 h-4 w-4" />
-                        Upload APK
-                      </>
-                    )}
-                  </Button>
-                </div>
-                
+
                 <Alert>
                   <Info className="h-4 w-4" />
                   <AlertTitle>Version History</AlertTitle>

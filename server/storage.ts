@@ -95,7 +95,7 @@ export class MemStorage implements IStorage {
 
     const client1 = this.createUser(demoClient);
     this.createUser(admin);
-    
+
     // Create some check-ins
     const checkIn1: InsertCheckIn = {
       userId: client1.id,
@@ -127,7 +127,7 @@ export class MemStorage implements IStorage {
       description: "Trial for case #12345",
       notificationSent: false
     };
-    
+
     this.createCourtDate(courtDate1);
     this.createCourtDate(courtDate2);
 
@@ -149,7 +149,7 @@ export class MemStorage implements IStorage {
       status: "pending",
       notes: "Monthly payment pending verification"
     };
-    
+
     this.createPayment(payment1);
     this.createPayment(payment2);
   }
@@ -181,7 +181,7 @@ export class MemStorage implements IStorage {
     if (!user) {
       return undefined;
     }
-    
+
     const updatedUser = { ...user, ...userData };
     this.users.set(id, updatedUser);
     return updatedUser;
@@ -261,7 +261,7 @@ export class MemStorage implements IStorage {
     if (!courtDate) {
       return undefined;
     }
-    
+
     const updatedCourtDate = { ...courtDate, ...courtDateData };
     this.courtDates.set(id, updatedCourtDate);
     return updatedCourtDate;
@@ -290,7 +290,7 @@ export class MemStorage implements IStorage {
     if (!payment) {
       return undefined;
     }
-    
+
     const updatedPayment = { ...payment, status };
     this.payments.set(id, updatedPayment);
     return updatedPayment;
@@ -329,7 +329,7 @@ export class MemStorage implements IStorage {
     if (!alert) {
       return undefined;
     }
-    
+
     const updatedAlert = { ...alert, read: true };
     this.alerts.set(id, updatedAlert);
     return updatedAlert;

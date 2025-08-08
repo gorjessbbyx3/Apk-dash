@@ -37,6 +37,11 @@ const AdminDashboard: React.FC = () => {
   const { data: recentCheckIns, isLoading: checkInsLoading } = useQuery({
     queryKey: ['/api/check-ins'],
   });
+
+  // Fetch dashboard statistics
+  const { data: stats, isLoading: statsLoading } = useQuery({
+    queryKey: ['/api/dashboard/stats'],
+  });
   
   // Render alert card based on type
   const renderAlertCard = (alert: any) => {
@@ -190,34 +195,34 @@ const AdminDashboard: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
         <StatisticCard
           title="Total Clients"
-          value="124"
+          value={statsLoading ? "..." : (stats?.totalClients || "0")}
           icon={<Users className="h-5 w-5 text-primary" />}
           iconBgColor="bg-primary/10"
-          percentage={5.2}
-          trend="up"
+          percentage={stats?.clientsGrowth || 0}
+          trend={stats?.clientsGrowth >= 0 ? "up" : "down"}
           trendText="from last month"
         />
         <StatisticCard
           title="Compliance Rate"
-          value="92%"
+          value={statsLoading ? "..." : `${stats?.complianceRate || 0}%`}
           icon={<CheckCircle className="h-5 w-5 text-emerald-500" />}
           iconBgColor="bg-emerald-100"
-          percentage={2.1}
-          trend="up"
+          percentage={stats?.complianceChange || 0}
+          trend={stats?.complianceChange >= 0 ? "up" : "down"}
           trendText="from last month"
         />
         <StatisticCard
           title="Missed Check-ins"
-          value="7"
+          value={statsLoading ? "..." : (stats?.missedCheckIns || "0")}
           icon={<AlertTriangle className="h-5 w-5 text-red-500" />}
           iconBgColor="bg-red-100"
-          percentage={2}
-          trend="down"
+          percentage={stats?.missedCheckInsChange || 0}
+          trend={stats?.missedCheckInsChange <= 0 ? "up" : "down"}
           trendText="from yesterday"
         />
         <StatisticCard
           title="Upcoming Court Dates"
-          value="18"
+          value={statsLoading ? "..." : (stats?.upcomingCourtDates || "0")}
           icon={<Calendar className="h-5 w-5 text-amber-500" />}
           iconBgColor="bg-amber-100"
           trendText="within next week"
@@ -280,11 +285,13 @@ const AdminDashboard: React.FC = () => {
               <div className="text-center">
                 <div className="inline-block h-40 w-40 relative">
                   <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-3xl font-bold text-emerald-500">92%</div>
+                    <div className="text-3xl font-bold text-emerald-500">
+                      {statsLoading ? "..." : `${stats?.complianceRate || 0}%`}
+                    </div>
                   </div>
                   <svg viewBox="0 0 36 36" className="h-full w-full">
                     <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#E5E7EB" strokeWidth="3" />
-                    <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#10B981" strokeWidth="3" strokeDasharray="92, 100" />
+                    <path d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="#10B981" strokeWidth="3" strokeDasharray={`${stats?.complianceRate || 0}, 100`} />
                   </svg>
                 </div>
                 <div className="mt-2 grid grid-cols-3 gap-2 text-xs">

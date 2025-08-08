@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { z } from "zod";
 import { writeFile } from "fs/promises";
 import { join } from "path";
+import * as fs from "fs";
+import * as path from "path";
 import { 
   insertUserSchema, 
   insertCheckInSchema, 
@@ -37,6 +39,45 @@ const validateMessage = async (req: Request, res: Response, next: Function) => {
 
   next();
 };
+
+// Session store for authenticated users
+const sessions = new Map<string, { userId: number; role: string; lastActivity: Date }>();
+
+// Authentication middleware
+const requireAuth = (allowedRoles: string[] = []) => {
+  return (req: Request, res: Response, next: Function) => {
+    const sessionId = req.headers['x-session-id'] as string;
+    
+    if (!sessionId) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+
+    const session = sessions.get(sessionId);
+    if (!session) {
+      return res.status(401).json({ message: "Invalid session" });
+    }
+
+    // Check session expiry (24 hours)
+    const sessionAge = Date.now() - session.lastActivity.getTime();
+    if (sessionAge > 24 * 60 * 60 * 1000) {
+      sessions.delete(sessionId);
+      return res.status(401).json({ message: "Session expired" });
+    }
+
+    // Check role authorization
+    if (allowedRoles.length > 0 && !allowedRoles.includes(session.role)) {
+      return res.status(403).json({ message: "Insufficient permissions" });
+    }
+
+    // Update last activity
+    session.lastActivity = new Date();
+    
+    // Add user info to request
+    (req as any).user = { id: session.userId, role: session.role };
+    
+    next();
+  };
+};
 import Parser from "rss-parser";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -59,6 +100,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied. Mobile app is for clients only." });
       }
 
+      // Create session
+      const sessionId = Math.random().toString(36).substring(2) + Date.now().toString(36);
+      sessions.set(sessionId, {
+        userId: user.id,
+        role: user.role,
+        lastActivity: new Date()
+      });
+
       return res.json({
         id: user.id,
         username: user.username,
@@ -67,14 +116,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: user.role,
         bondId: user.bondId,
         profileImageUrl: user.profileImageUrl,
-        phoneNumber: user.phoneNumber
+        phoneNumber: user.phoneNumber,
+        sessionId: sessionId
       });
     } catch (error) {
       return res.status(500).json({ message: "Server error" });
     }
   });
 
+  app.post("/api/auth/logout", (req: Request, res: Response) => {
+    const sessionId = req.headers['x-session-id'] as string;
+    if (sessionId) {
+      sessions.delete(sessionId);
+    }
+    return res.json({ message: "Logged out successfully" });
+  });
+
   // User routes
+  app.post("/api/users", async (req, res) => {
+    try {
+      const validatedData = insertUserSchema.parse(req.body);
+      const user = await storage.createUser(validatedData);
+
+      // Don't return password in response
+      const { password, ...userWithoutPassword } = user;
+      return res.status(201).json(userWithoutPassword);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid user data", errors: error.errors });
+      }
+      return res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
   app.get("/api/users", async (req, res) => {
     try {
       const users = await storage.getUsers();
@@ -366,6 +440,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Dashboard statistics endpoint
+  app.get("/api/dashboard/stats", async (req, res) => {
+    try {
+      const users = await storage.getUsers();
+      const clients = users.filter(user => user.role === 'client');
+      const totalClients = clients.length;
+
+      // Get check-ins from last 30 days
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      
+      const recentCheckIns = await storage.getRecentCheckIns(1000);
+      const complianceRate = recentCheckIns.length > 0 
+        ? Math.round((recentCheckIns.filter(ci => ci.verified || ci.isWithinZone).length / recentCheckIns.length) * 100)
+        : 0;
+
+      // Get missed check-ins (alerts of type missed_checkin from today)
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const allAlerts = await storage.getRecentAlerts(1000);
+      const missedCheckIns = allAlerts.filter(alert => 
+        alert.alert.type === 'missed_checkin' && 
+        new Date(alert.alert.timestamp) >= todayStart
+      ).length;
+
+      // Get upcoming court dates (next 7 days)
+      const upcomingCourtDates = await storage.getUpcomingCourtDates(7);
+      
+      return res.json({
+        totalClients,
+        complianceRate,
+        missedCheckIns,
+        upcomingCourtDates: upcomingCourtDates.length,
+        clientsGrowth: 0, // Would need historical data
+        complianceChange: 0, // Would need historical data
+        missedCheckInsChange: 0 // Would need historical data
+      });
+    } catch (error) {
+      return res.status(500).json({ message: "Failed to fetch dashboard statistics" });
+    }
+  });
+
   // Court RSS feed route
   app.get("/api/court-rss", async (req, res) => {
     try {
@@ -439,16 +555,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Serve the APK file for download
   app.get("/api/download/app.apk", (req, res) => {
-    const apkPath = path.join(__dirname, "../client/android/app/build/outputs/apk/release/app-release.apk");
+    const fs = require('fs');
+    const path = require('path');
+    
+    const apkPath = path.join(process.cwd(), "client/android/app/build/outputs/apk/release/app-release.apk");
+    
     if (fs.existsSync(apkPath)) {
-      res.download(apkPath, "app.apk", (err) => {
-        if (err) {
-          console.error("APK download failed:", err);
-          res.status(500).json({ message: "Failed to download APK" });
-        }
+      const stat = fs.statSync(apkPath);
+      
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.android.package-archive',
+        'Content-Length': stat.size,
+        'Content-Disposition': 'attachment; filename="BondTracker.apk"'
       });
+      
+      const readStream = fs.createReadStream(apkPath);
+      readStream.pipe(res);
     } else {
-      res.status(404).json({ message: "APK file not found" });
+      res.status(404).json({ 
+        message: "APK file not found", 
+        path: apkPath,
+        suggestion: "Please build the Android app first using: npm run build:android" 
+      });
     }
   });
 

@@ -23,7 +23,7 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ className }) => {
   const [location] = useLocation();
   const { logout } = useAppState();
-  
+
   const navItems = [
     {
       name: "Dashboard",
@@ -66,19 +66,19 @@ const Sidebar: React.FC<SidebarProps> = ({ className }) => {
       icon: <Settings className="h-5 w-5" />
     }
   ];
-  
+
   return (
     <div className={`w-64 bg-gray-800 text-white p-4 rounded-l-xl flex flex-col h-full ${className}`}>
       <div className="flex items-center justify-center space-x-2 mb-8 p-2">
         <Shield className="h-6 w-6 text-primary" />
         <h1 className="text-xl font-bold">Northup Bail Bonds</h1>
       </div>
-      
+
       <nav className="flex-1">
         <ul className="space-y-1">
           {navItems.map((item) => {
             const isActive = location === item.path;
-            
+
             return (
               <li key={item.path}>
                 <Link href={item.path}>
@@ -95,7 +95,7 @@ const Sidebar: React.FC<SidebarProps> = ({ className }) => {
           })}
         </ul>
       </nav>
-      
+
       <div className="mt-auto pt-8">
         <div className="border-t border-gray-700 pt-4">
           <div className="flex items-center space-x-3 p-3">

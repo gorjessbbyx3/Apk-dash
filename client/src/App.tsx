@@ -23,14 +23,14 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={AppWrapper} />
-      
+
       {/* Mobile app routes */}
       <Route path="/mobile/home" component={MobileHome} />
       <Route path="/mobile/check-in" component={MobileCheckIn} />
       <Route path="/mobile/payments" component={MobilePayment} />
       <Route path="/mobile/courts" component={MobileCourts} />
       <Route path="/mobile/messages" component={MobileMessages} />
-      
+
       {/* Admin dashboard routes */}
       <Route path="/admin/dashboard" component={AdminDashboard} />
       <Route path="/admin/clients" component={AdminClients} />
@@ -39,7 +39,7 @@ function Router() {
       <Route path="/admin/payments" component={AdminPayments} />
       <Route path="/admin/client-credentials" component={ClientCredentials} />
       <Route path="/admin/apk-download" component={APKDownload} />
-      
+
       {/* Fallback to 404 */}
       <Route component={NotFound} />
     </Switch>

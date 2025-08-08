@@ -1,68 +1,101 @@
+
 import React, { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { DataTable } from "@/components/ui/data-table";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DialogFooter,
 } from "@/components/ui/dialog";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   DollarSign,
+  CreditCard,
   CheckCircle,
-  XCircle,
-  FileText,
-  Calendar,
-  Download,
+  Clock,
+  AlertTriangle,
   Eye,
+  Download,
 } from "lucide-react";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { StatisticCard } from "@/components/ui/statistic-card";
 
 const AdminPayments: React.FC = () => {
+  const [selectedTab, setSelectedTab] = useState("all");
   const [selectedPayment, setSelectedPayment] = useState<any>(null);
-  const [viewImageDialog, setViewImageDialog] = useState(false);
+  const [receiptDialogOpen, setReceiptDialogOpen] = useState(false);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   
   // Fetch payments
   const { data: payments, isLoading } = useQuery({
     queryKey: ['/api/payments'],
+    queryFn: async () => {
+      const users = await fetch('/api/users').then(res => res.json());
+      const allPayments = await Promise.all(
+        users.map(async (user: any) => {
+          const userPayments = await fetch(`/api/users/${user.id}/payments`).then(res => res.json());
+          return userPayments.map((payment: any) => ({
+            ...payment,
+            user: {
+              id: user.id,
+              fullName: user.fullName,
+              username: user.username,
+              bondId: user.bondId
+            }
+          }));
+        })
+      );
+      return allPayments.flat().sort((a, b) => new Date(b.paymentDate).getTime() - new Date(a.paymentDate).getTime());
+    },
   });
-  
-  const handleViewReceipt = (payment: any) => {
-    setSelectedPayment(payment);
-    setViewImageDialog(true);
-  };
-  
-  const handleUpdateStatus = async (paymentId: number, status: string) => {
-    try {
-      await apiRequest("PATCH", `/api/payments/${paymentId}/status`, { status });
-      
-      queryClient.invalidateQueries({ queryKey: ['/api/payments'] });
-      
-      toast({
-        title: "Payment status updated",
-        description: `Payment has been marked as ${status}`,
-        variant: "default",
+
+  // Update payment status mutation
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ paymentId, status }: { paymentId: number; status: string }) => {
+      const response = await fetch(`/api/payments/${paymentId}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status }),
       });
-      
-      setViewImageDialog(false);
-    } catch (error) {
-      console.error("Failed to update payment status:", error);
+
+      if (!response.ok) {
+        throw new Error('Failed to update payment status');
+      }
+
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/payments'] });
       toast({
-        title: "Update failed",
-        description: "Could not update payment status. Please try again.",
+        title: "Status Updated",
+        description: "Payment status has been updated successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Update Failed",
+        description: error.message,
         variant: "destructive",
       });
-    }
-  };
-  
+    },
+  });
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "verified":
@@ -75,16 +108,16 @@ const AdminPayments: React.FC = () => {
         return <Badge variant="outline">{status}</Badge>;
     }
   };
-  
-  // Format currency
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
+
+  const handleViewReceipt = (payment: any) => {
+    setSelectedPayment(payment);
+    setReceiptDialogOpen(true);
   };
-  
-  // Payment columns
+
+  const handleStatusChange = (paymentId: number, newStatus: string) => {
+    updateStatusMutation.mutate({ paymentId, status: newStatus });
+  };
+
   const paymentsColumns = [
     {
       key: "user",
@@ -98,7 +131,7 @@ const AdminPayments: React.FC = () => {
           </Avatar>
           <div>
             <div className="text-sm font-medium text-gray-900">{row.user?.fullName || "Unknown User"}</div>
-            <div className="text-xs text-gray-500">Bond #{row.user?.bondId || "Unknown"}</div>
+            <div className="text-xs text-gray-500">Bond ID: {row.user?.bondId || "N/A"}</div>
           </div>
         </div>
       ),
@@ -107,18 +140,21 @@ const AdminPayments: React.FC = () => {
       key: "amount",
       title: "Amount",
       render: (value: number) => (
-        <div className="font-medium">{formatCurrency(value)}</div>
+        <div className="text-sm font-medium">${value.toFixed(2)}</div>
       ),
     },
     {
       key: "paymentDate",
-      title: "Payment Date",
+      title: "Date",
       render: (value: string) => {
         const date = new Date(value);
         return (
           <div>
             <div className="text-sm font-medium">
               {date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+            </div>
+            <div className="text-xs text-gray-500">
+              {date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
             </div>
           </div>
         );
@@ -134,7 +170,27 @@ const AdminPayments: React.FC = () => {
     {
       key: "status",
       title: "Status",
-      render: (value: string) => getStatusBadge(value),
+      render: (value: string, row: any) => (
+        <div className="flex items-center space-x-2">
+          {getStatusBadge(value)}
+          {value === 'pending' && (
+            <Select
+              value={value}
+              onValueChange={(newStatus) => handleStatusChange(row.id, newStatus)}
+              disabled={updateStatusMutation.isPending}
+            >
+              <SelectTrigger className="w-24 h-8">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="verified">Verified</SelectItem>
+                <SelectItem value="rejected">Rejected</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+      ),
     },
     {
       key: "receipt",
@@ -145,9 +201,10 @@ const AdminPayments: React.FC = () => {
           size="sm" 
           className="flex items-center"
           onClick={() => handleViewReceipt(row)}
+          disabled={!row.receiptImageUrl}
         >
           <Eye className="h-4 w-4 mr-1" />
-          View
+          {row.receiptImageUrl ? "View" : "No Receipt"}
         </Button>
       ),
     },
@@ -162,204 +219,161 @@ const AdminPayments: React.FC = () => {
       totalAmount: 0,
     };
     
-    const processed = Array.isArray(payments) ? payments : [];
-    
-    const total = processed.length;
-    const verified = processed.filter(p => p.status === "verified").length;
-    const pending = processed.filter(p => p.status === "pending").length;
-    const totalAmount = processed.reduce((sum, p) => sum + parseFloat(p.amount), 0);
+    const total = payments.length;
+    const verified = payments.filter((p: any) => p.status === "verified").length;
+    const pending = payments.filter((p: any) => p.status === "pending").length;
+    const totalAmount = payments.reduce((sum: number, p: any) => sum + parseFloat(p.amount), 0);
     
     return { total, verified, pending, totalAmount };
   }, [payments]);
+
+  // Filter payments based on selected tab
+  const filteredPayments = React.useMemo(() => {
+    if (!payments) return [];
+    
+    switch (selectedTab) {
+      case "pending":
+        return payments.filter((payment: any) => payment.status === "pending");
+      case "verified":
+        return payments.filter((payment: any) => payment.status === "verified");
+      case "rejected":
+        return payments.filter((payment: any) => payment.status === "rejected");
+      default:
+        return payments;
+    }
+  }, [payments, selectedTab]);
   
   return (
     <AdminLayout title="Payment Management">
-      <div className="mb-6">
-        <p className="text-gray-500">Track and verify client payment records</p>
-      </div>
-      
-      {/* Statistics */}
+      {/* Statistics Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-500">Total Payments</p>
-                <h2 className="text-2xl font-bold text-gray-800">{paymentStats.total}</h2>
-              </div>
-              <div className="p-3 rounded-full bg-primary/10">
-                <DollarSign className="h-5 w-5 text-primary" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-500">Total Amount</p>
-                <h2 className="text-2xl font-bold text-gray-800">
-                  {formatCurrency(paymentStats.totalAmount)}
-                </h2>
-              </div>
-              <div className="p-3 rounded-full bg-emerald-100">
-                <DollarSign className="h-5 w-5 text-emerald-500" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-500">Verified Payments</p>
-                <h2 className="text-2xl font-bold text-emerald-500">{paymentStats.verified}</h2>
-              </div>
-              <div className="p-3 rounded-full bg-emerald-100">
-                <CheckCircle className="h-5 w-5 text-emerald-500" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-gray-500">Pending Verification</p>
-                <h2 className="text-2xl font-bold text-amber-500">{paymentStats.pending}</h2>
-              </div>
-              <div className="p-3 rounded-full bg-amber-100">
-                <FileText className="h-5 w-5 text-amber-500" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-      
-      {/* Payments Table */}
-      {isLoading ? (
-        <div className="text-center py-8">Loading payments...</div>
-      ) : (
-        <DataTable
-          columns={paymentsColumns}
-          data={payments || []}
-          title="Payment Records"
-          filterOptions={[
-            {
-              key: "status",
-              options: [
-                { label: "Verified", value: "verified" },
-                { label: "Pending", value: "pending" },
-                { label: "Rejected", value: "rejected" },
-              ],
-              placeholder: "Payment Status",
-            },
-            {
-              key: "paymentMethod",
-              options: [
-                { label: "Money Order", value: "Money Order" },
-                { label: "Cash", value: "Cash" },
-                { label: "Bank Transfer", value: "Bank Transfer" },
-                { label: "Other", value: "Other" },
-              ],
-              placeholder: "Payment Method",
-            },
-          ]}
-          searchPlaceholder="Search payments..."
+        <StatisticCard
+          title="Total Payments"
+          value={paymentStats.total.toString()}
+          icon={<CreditCard className="h-5 w-5 text-blue-500" />}
+          iconBgColor="bg-blue-100"
+          trendText="all time"
         />
-      )}
-      
-      {/* Receipt View Dialog */}
-      {selectedPayment && (
-        <Dialog open={viewImageDialog} onOpenChange={setViewImageDialog}>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Payment Receipt</DialogTitle>
-            </DialogHeader>
+        <StatisticCard
+          title="Total Amount"
+          value={`$${paymentStats.totalAmount.toFixed(2)}`}
+          icon={<DollarSign className="h-5 w-5 text-emerald-500" />}
+          iconBgColor="bg-emerald-100"
+          trendText="collected"
+        />
+        <StatisticCard
+          title="Verified"
+          value={paymentStats.verified.toString()}
+          icon={<CheckCircle className="h-5 w-5 text-emerald-500" />}
+          iconBgColor="bg-emerald-100"
+          percentage={paymentStats.total > 0 ? Math.round((paymentStats.verified / paymentStats.total) * 100) : 0}
+          trend="up"
+          trendText="success rate"
+        />
+        <StatisticCard
+          title="Pending Review"
+          value={paymentStats.pending.toString()}
+          icon={<Clock className="h-5 w-5 text-amber-500" />}
+          iconBgColor="bg-amber-100"
+          trendText="awaiting verification"
+        />
+      </div>
+
+      {/* Payments Table */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Payment Records</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs value={selectedTab} onValueChange={setSelectedTab} className="w-full">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="all">All ({paymentStats.total})</TabsTrigger>
+              <TabsTrigger value="pending">Pending ({paymentStats.pending})</TabsTrigger>
+              <TabsTrigger value="verified">Verified ({paymentStats.verified})</TabsTrigger>
+              <TabsTrigger value="rejected">Rejected</TabsTrigger>
+            </TabsList>
             
-            <div className="p-4 border rounded-md bg-gray-50">
-              <div className="space-y-3 mb-4">
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Client:</span>
-                  <span className="text-sm text-gray-800">{selectedPayment.user?.fullName || "Unknown"}</span>
+            <TabsContent value={selectedTab} className="mt-4">
+              {isLoading ? (
+                <div className="flex items-center justify-center h-64">
+                  <p className="text-gray-500">Loading payments...</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Amount:</span>
-                  <span className="text-sm text-gray-800">{formatCurrency(selectedPayment.amount)}</span>
+              ) : filteredPayments.length > 0 ? (
+                <DataTable 
+                  columns={paymentsColumns}
+                  data={filteredPayments}
+                />
+              ) : (
+                <div className="flex items-center justify-center h-64">
+                  <p className="text-gray-500">No payments found for the selected filter</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Date:</span>
-                  <span className="text-sm text-gray-800">
-                    {new Date(selectedPayment.paymentDate).toLocaleDateString()}
-                  </span>
+              )}
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+
+      {/* Receipt Dialog */}
+      <Dialog open={receiptDialogOpen} onOpenChange={setReceiptDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Payment Receipt</DialogTitle>
+          </DialogHeader>
+          {selectedPayment && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="font-medium">Client:</span> {selectedPayment.user?.fullName}
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Method:</span>
-                  <span className="text-sm text-gray-800">{selectedPayment.paymentMethod}</span>
+                <div>
+                  <span className="font-medium">Amount:</span> ${selectedPayment.amount}
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-sm font-medium text-gray-500">Status:</span>
-                  <span>{getStatusBadge(selectedPayment.status)}</span>
+                <div>
+                  <span className="font-medium">Date:</span> {new Date(selectedPayment.paymentDate).toLocaleDateString()}
+                </div>
+                <div>
+                  <span className="font-medium">Method:</span> {selectedPayment.paymentMethod}
+                </div>
+                <div>
+                  <span className="font-medium">Status:</span> {getStatusBadge(selectedPayment.status)}
                 </div>
               </div>
               
-              {/* Receipt Image Placeholder */}
-              <div className="mt-4 bg-gray-200 h-48 rounded-md flex items-center justify-center">
-                {selectedPayment.receiptImageUrl ? (
+              {selectedPayment.receiptImageUrl ? (
+                <div className="border rounded-lg p-4">
                   <img 
                     src={selectedPayment.receiptImageUrl} 
-                    alt="Receipt" 
-                    className="h-full object-contain" 
+                    alt="Payment Receipt" 
+                    className="max-w-full h-auto rounded"
                   />
-                ) : (
-                  <div className="text-center">
-                    <FileText className="h-12 w-12 mx-auto text-gray-400 mb-2" />
-                    <p className="text-gray-500 text-sm">No receipt image available</p>
-                  </div>
-                )}
-              </div>
-            </div>
-            
-            <DialogFooter className="flex justify-between sm:justify-between">
-              <div className="flex space-x-2">
-                {selectedPayment.receiptImageUrl && (
-                  <Button variant="outline" size="sm" className="flex items-center">
-                    <Download className="h-4 w-4 mr-1" />
-                    Download
-                  </Button>
-                )}
-              </div>
-              <div className="flex space-x-2">
-                {selectedPayment.status === "pending" && (
-                  <>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="bg-red-50 text-red-600 border-red-200 hover:bg-red-100 hover:text-red-700"
-                      onClick={() => handleUpdateStatus(selectedPayment.id, "rejected")}
-                    >
-                      <XCircle className="h-4 w-4 mr-1" />
-                      Reject
-                    </Button>
-                    <Button 
-                      variant="outline" 
+                  <div className="mt-2 flex justify-end">
+                    <Button
+                      variant="outline"
                       size="sm"
-                      className="bg-emerald-50 text-emerald-600 border-emerald-200 hover:bg-emerald-100 hover:text-emerald-700"
-                      onClick={() => handleUpdateStatus(selectedPayment.id, "verified")}
+                      onClick={() => window.open(selectedPayment.receiptImageUrl, '_blank')}
                     >
-                      <CheckCircle className="h-4 w-4 mr-1" />
-                      Verify
+                      <Download className="h-4 w-4 mr-2" />
+                      Download
                     </Button>
-                  </>
-                )}
-              </div>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
-      )}
+                  </div>
+                </div>
+              ) : (
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center">
+                  <AlertTriangle className="h-12 w-12 text-gray-400 mx-auto mb-2" />
+                  <p className="text-gray-500">No receipt image available</p>
+                </div>
+              )}
+
+              {selectedPayment.notes && (
+                <div>
+                  <span className="font-medium">Notes:</span>
+                  <p className="mt-1 text-sm text-gray-600">{selectedPayment.notes}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </AdminLayout>
   );
 };

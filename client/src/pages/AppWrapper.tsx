@@ -4,6 +4,7 @@ import { AppStateProvider, useAppState, demoUsers } from "@/lib/hooks/useAppStat
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Download, Shield, Phone, Users, Calendar, ArrowRight, LogIn } from "lucide-react";
+import AdminLogin from "./AdminLogin"; // Import AdminLogin component
 
 // Main app selector with landing page for Northup Bail Bonds
 const AppSelector: React.FC = () => {
@@ -28,7 +29,7 @@ const AppSelector: React.FC = () => {
 
   const handleSignInClick = () => {
     setCurrentView("admin");
-    login(demoUsers.admin);
+    login(demoUsers.admin); // This will be replaced by actual login logic
   };
 
   return (
@@ -40,9 +41,9 @@ const AppSelector: React.FC = () => {
             <Shield className="h-8 w-8 text-primary mr-2" />
             <h1 className="text-2xl font-bold text-gray-800">Northup Bail Bonds</h1>
           </div>
-          <Button 
-            onClick={handleSignInClick} 
-            variant="outline" 
+          <Button
+            onClick={handleSignInClick}
+            variant="outline"
             className="flex items-center"
           >
             <LogIn className="h-4 w-4 mr-2" />
@@ -60,15 +61,15 @@ const AppSelector: React.FC = () => {
               Our mobile application helps clients stay on track with check-ins, court dates, and payments, while giving bail agents powerful tools to manage their clients.
             </p>
             <div className="flex flex-wrap gap-4">
-              <Button 
+              <Button
                 className="px-6 py-2 text-lg flex items-center"
                 onClick={() => window.location.href = "/api/download/app.apk"}
               >
                 <Download className="h-5 w-5 mr-2" />
                 Download APK
               </Button>
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 className="px-6 py-2 text-lg flex items-center"
                 onClick={handleDemoClick}
               >
@@ -108,7 +109,7 @@ const AppSelector: React.FC = () => {
                 </p>
               </CardContent>
             </Card>
-            
+
             <Card>
               <CardContent className="pt-6">
                 <div className="rounded-full bg-primary/10 w-12 h-12 flex items-center justify-center mb-4">
@@ -120,7 +121,7 @@ const AppSelector: React.FC = () => {
                 </p>
               </CardContent>
             </Card>
-            
+
             <Card>
               <CardContent className="pt-6">
                 <div className="rounded-full bg-primary/10 w-12 h-12 flex items-center justify-center mb-4">
@@ -148,11 +149,60 @@ const AppSelector: React.FC = () => {
 };
 
 const AppWrapper: React.FC = () => {
-  return (
-    <AppStateProvider>
-      <AppSelector />
-    </AppStateProvider>
-  );
+  const { state } = useAppState();
+
+  const currentPath = window.location.pathname;
+
+  // Mobile routes
+  if (state.currentView === "client") {
+    switch (currentPath) {
+      case "/mobile/home":
+        return <MobileHome />;
+      case "/mobile/check-in":
+        return <MobileCheckIn />;
+      case "/mobile/courts":
+        return <MobileCourts />;
+      case "/mobile/payment":
+        return <MobilePayment />;
+      case "/mobile/messages":
+        return <MobileMessages />;
+      case "/mobile/profile":
+        return <MobileProfile />;
+      default:
+        return <MobileHome />;
+    }
+  }
+
+  // Admin routes
+  if (state.currentView === "admin") {
+    // Check if user is authenticated and has admin role
+    if (!state.isLoggedIn || !state.user || state.user.role !== 'admin') {
+      return <AdminLogin />;
+    }
+
+    switch (currentPath) {
+      case "/admin":
+      case "/admin/dashboard":
+        return <AdminDashboard />;
+      case "/admin/clients":
+        return <AdminClients />;
+      case "/admin/check-ins":
+        return <AdminCheckIns />;
+      case "/admin/payments":
+        return <AdminPayments />;
+      case "/admin/court-dates":
+        return <AdminCourtDates />;
+      case "/admin/apk-download":
+        return <APKDownload />;
+      case "/admin/client-credentials":
+        return <ClientCredentials />;
+      default:
+        return <AdminDashboard />;
+    }
+  }
+
+  // Default to AppSelector if no other view matches or state is not set
+  return <AppSelector />;
 };
 
 export default AppWrapper;

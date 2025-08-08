@@ -1,412 +1,418 @@
+
 import React, { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import AdminLayout from "@/components/admin/AdminLayout";
 import { DataTable } from "@/components/ui/data-table";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { 
-  Dialog, 
-  DialogContent, 
-  DialogHeader, 
-  DialogTitle, 
-  DialogFooter,
-  DialogTrigger
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { PlusCircle, RefreshCw, Eye, EyeOff, Key, UserPlus, Edit, Trash } from "lucide-react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  UserPlus,
+  Key,
+  Eye,
+  EyeOff,
+  Copy,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { apiRequest, queryClient } from "@/lib/queryClient";
 
-// Form schema for creating/updating client credentials
-const clientCredentialsSchema = z.object({
-  username: z.string().min(3, "Username must be at least 3 characters"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
-  fullName: z.string().min(2, "Full name is required"),
-  email: z.string().email("Please enter a valid email"),
-  bondId: z.string().min(1, "Bond ID is required"),
-  phoneNumber: z.string().optional()
-});
-
-type ClientCredentialsFormValues = z.infer<typeof clientCredentialsSchema>;
+interface NewClientForm {
+  username: string;
+  password: string;
+  fullName: string;
+  email: string;
+  bondId: string;
+  phoneNumber: string;
+}
 
 const ClientCredentials: React.FC = () => {
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [showPasswords, setShowPasswords] = useState<{ [key: number]: boolean }>({});
+  const [newClient, setNewClient] = useState<NewClientForm>({
+    username: "",
+    password: "",
+    fullName: "",
+    email: "",
+    bondId: "",
+    phoneNumber: "",
+  });
+  
   const { toast } = useToast();
-  const [isCreating, setIsCreating] = useState(false);
-  const [isEditing, setIsEditing] = useState<number | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
-  const [generatedPassword, setGeneratedPassword] = useState("");
-  
-  // Fetch clients data
-  const { data: clients, isLoading, refetch } = useQuery({
+  const queryClient = useQueryClient();
+
+  // Fetch all users
+  const { data: users, isLoading } = useQuery({
     queryKey: ['/api/users'],
-    staleTime: 30000, // 30 seconds
   });
-  
-  // Create form
-  const form = useForm<ClientCredentialsFormValues>({
-    resolver: zodResolver(clientCredentialsSchema),
-    defaultValues: {
-      username: "",
-      password: "",
-      fullName: "",
-      email: "",
-      bondId: "",
-      phoneNumber: ""
-    }
-  });
-  
+
+  // Filter clients only
+  const clients = React.useMemo(() => {
+    if (!users) return [];
+    return users.filter((user: any) => user.role === 'client');
+  }, [users]);
+
   // Create client mutation
-  const createMutation = useMutation({
-    mutationFn: async (data: ClientCredentialsFormValues) => {
-      return apiRequest('/api/users', JSON.stringify({
-        ...data,
-        role: "client",
-        profileImageUrl: null
-      }), 'POST');
+  const createClientMutation = useMutation({
+    mutationFn: async (clientData: NewClientForm) => {
+      const response = await fetch('/api/users', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...clientData,
+          role: 'client'
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to create client');
+      }
+
+      return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/users'] });
-      toast({
-        title: "Client created",
-        description: "The client has been successfully created."
+      setCreateDialogOpen(false);
+      setNewClient({
+        username: "",
+        password: "",
+        fullName: "",
+        email: "",
+        bondId: "",
+        phoneNumber: "",
       });
-      form.reset();
-      setIsCreating(false);
-      setGeneratedPassword("");
-      refetch();
+      toast({
+        title: "Client Created",
+        description: "New client has been created successfully.",
+      });
     },
-    onError: (error) => {
+    onError: (error: Error) => {
       toast({
-        title: "Error",
-        description: "Failed to create client. Please try again.",
-        variant: "destructive"
+        title: "Creation Failed",
+        description: error.message,
+        variant: "destructive",
       });
-    }
+    },
   });
-  
-  // Update client mutation
-  const updateMutation = useMutation({
-    mutationFn: async (data: ClientCredentialsFormValues & { id: number }) => {
-      const { id, ...updateData } = data;
-      return apiRequest('PATCH', `/api/users/${id}`, updateData);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
-      toast({
-        title: "Client updated",
-        description: "The client credentials have been updated."
-      });
-      form.reset();
-      setIsEditing(null);
-      setGeneratedPassword("");
-      refetch();
-    },
-    onError: (error) => {
-      toast({
-        title: "Error",
-        description: "Failed to update client. Please try again.",
-        variant: "destructive"
-      });
-    }
-  });
-  
-  // Delete client mutation
-  const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
-      return apiRequest('DELETE', `/api/users/${id}`);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/users'] });
-      toast({
-        title: "Client deleted",
-        description: "The client has been removed from the system."
-      });
-      refetch();
-    },
-    onError: (error) => {
-      toast({
-        title: "Error",
-        description: "Failed to delete client. Please try again.",
-        variant: "destructive"
-      });
-    }
-  });
-  
-  // Handle form submission
-  const onSubmit = (data: ClientCredentialsFormValues) => {
-    if (isEditing !== null) {
-      updateMutation.mutate({ ...data, id: isEditing });
-    } else {
-      createMutation.mutate(data);
-    }
-  };
-  
-  // Generate a random password
+
   const generatePassword = () => {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*";
+    const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%";
     let password = "";
-    for (let i = 0; i < 10; i++) {
-      password += chars.charAt(Math.floor(Math.random() * chars.length));
+    for (let i = 0; i < 12; i++) {
+      password += charset.charAt(Math.floor(Math.random() * charset.length));
     }
-    setGeneratedPassword(password);
-    form.setValue("password", password);
+    setNewClient(prev => ({ ...prev, password }));
   };
-  
-  // Handle edit client
-  const handleEditClient = (client: any) => {
-    setIsEditing(client.id);
-    form.reset({
-      username: client.username,
-      password: "", // Don't populate password for security reasons
-      fullName: client.fullName,
-      email: client.email,
-      bondId: client.bondId,
-      phoneNumber: client.phoneNumber || ""
-    });
-    setIsCreating(true);
-  };
-  
-  // Handle delete client
-  const handleDeleteClient = (id: number) => {
-    if (window.confirm("Are you sure you want to delete this client? This action cannot be undone.")) {
-      deleteMutation.mutate(id);
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast({
+        title: "Copied!",
+        description: "Text has been copied to clipboard.",
+      });
+    } catch (err) {
+      toast({
+        title: "Copy Failed",
+        description: "Could not copy to clipboard.",
+        variant: "destructive",
+      });
     }
   };
-  
-  // Table columns
-  const columns = [
+
+  const togglePasswordVisibility = (userId: number) => {
+    setShowPasswords(prev => ({
+      ...prev,
+      [userId]: !prev[userId]
+    }));
+  };
+
+  const handleInputChange = (field: keyof NewClientForm) => (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    setNewClient(prev => ({
+      ...prev,
+      [field]: e.target.value
+    }));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Validation
+    if (!newClient.username || !newClient.password || !newClient.fullName || 
+        !newClient.email || !newClient.bondId) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createClientMutation.mutate(newClient);
+  };
+
+  const credentialsColumns = [
     {
-      key: "fullName",
-      title: "Client Name"
+      key: "profile",
+      title: "Client",
+      render: (value: any, row: any) => (
+        <div className="flex items-center">
+          <Avatar className="h-10 w-10 mr-3">
+            <AvatarFallback className="bg-primary text-white">
+              {row.fullName ? row.fullName.split(" ").map((n: string) => n[0]).join("") : "?"}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <div className="text-sm font-medium text-gray-900">{row.fullName}</div>
+            <div className="text-xs text-gray-500">Bond ID: {row.bondId}</div>
+          </div>
+        </div>
+      ),
     },
     {
       key: "username",
-      title: "Username"
+      title: "Username",
+      render: (value: string) => (
+        <div className="flex items-center space-x-2">
+          <code className="bg-gray-100 px-2 py-1 rounded text-sm">{value}</code>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => copyToClipboard(value)}
+          >
+            <Copy className="h-3 w-3" />
+          </Button>
+        </div>
+      ),
     },
     {
-      key: "bondId",
-      title: "Bond ID"
+      key: "password",
+      title: "Password",
+      render: (value: string, row: any) => (
+        <div className="flex items-center space-x-2">
+          <code className="bg-gray-100 px-2 py-1 rounded text-sm">
+            {showPasswords[row.id] ? value : "••••••••"}
+          </code>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => togglePasswordVisibility(row.id)}
+          >
+            {showPasswords[row.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => copyToClipboard(value)}
+          >
+            <Copy className="h-3 w-3" />
+          </Button>
+        </div>
+      ),
     },
     {
       key: "email",
-      title: "Email"
+      title: "Email",
+      render: (value: string) => (
+        <div className="text-sm">{value}</div>
+      ),
     },
     {
-      key: "phoneNumber",
-      title: "Phone Number",
-      render: (value: any) => value || "N/A"
+      key: "status",
+      title: "Status",
+      render: (value: any, row: any) => (
+        <Badge className="bg-emerald-100 text-emerald-600">Active</Badge>
+      ),
     },
-    {
-      key: "actions",
-      title: "Actions",
-      render: (_: any, row: any) => (
-        <div className="flex space-x-2">
-          <Button 
-            variant="outline" 
-            size="sm" 
-            onClick={() => handleEditClient(row)}
-          >
-            <Edit className="h-4 w-4 mr-1" /> Edit
-          </Button>
-          <Button 
-            variant="destructive" 
-            size="sm"
-            onClick={() => handleDeleteClient(row.id)}
-          >
-            <Trash className="h-4 w-4 mr-1" /> Delete
-          </Button>
-        </div>
-      )
-    }
   ];
-  
+
   return (
     <AdminLayout title="Client Credentials">
+      <div className="mb-6">
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle>Client Account Management</CardTitle>
+              <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="flex items-center">
+                    <UserPlus className="h-4 w-4 mr-2" />
+                    Create New Client
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Create New Client</DialogTitle>
+                  </DialogHeader>
+                  <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="fullName">Full Name *</Label>
+                      <Input
+                        id="fullName"
+                        value={newClient.fullName}
+                        onChange={handleInputChange("fullName")}
+                        placeholder="John Doe"
+                        required
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="username">Username *</Label>
+                      <Input
+                        id="username"
+                        value={newClient.username}
+                        onChange={handleInputChange("username")}
+                        placeholder="john.doe"
+                        required
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="password">Password *</Label>
+                      <div className="flex space-x-2">
+                        <Input
+                          id="password"
+                          type="text"
+                          value={newClient.password}
+                          onChange={handleInputChange("password")}
+                          placeholder="Enter password"
+                          required
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={generatePassword}
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email *</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        value={newClient.email}
+                        onChange={handleInputChange("email")}
+                        placeholder="john@example.com"
+                        required
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="bondId">Bond ID *</Label>
+                      <Input
+                        id="bondId"
+                        value={newClient.bondId}
+                        onChange={handleInputChange("bondId")}
+                        placeholder="B123456"
+                        required
+                      />
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <Label htmlFor="phoneNumber">Phone Number</Label>
+                      <Input
+                        id="phoneNumber"
+                        type="tel"
+                        value={newClient.phoneNumber}
+                        onChange={handleInputChange("phoneNumber")}
+                        placeholder="+1 (555) 123-4567"
+                      />
+                    </div>
+
+                    <div className="flex space-x-2 pt-4">
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        onClick={() => setCreateDialogOpen(false)}
+                        className="flex-1"
+                      >
+                        Cancel
+                      </Button>
+                      <Button 
+                        type="submit" 
+                        disabled={createClientMutation.isPending}
+                        className="flex-1"
+                      >
+                        {createClientMutation.isPending ? "Creating..." : "Create Client"}
+                      </Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="flex items-center justify-center h-64">
+                <p className="text-gray-500">Loading client credentials...</p>
+              </div>
+            ) : clients.length > 0 ? (
+              <DataTable 
+                columns={credentialsColumns}
+                data={clients}
+              />
+            ) : (
+              <div className="flex items-center justify-center h-64">
+                <div className="text-center">
+                  <Key className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+                  <p className="text-gray-500">No client accounts found</p>
+                  <p className="text-xs text-gray-400 mt-1">Create your first client account to get started</p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Instructions Card */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Manage Client Credentials</CardTitle>
-          <Dialog open={isCreating} onOpenChange={setIsCreating}>
-            <DialogTrigger asChild>
-              <Button onClick={() => { setIsEditing(null); form.reset(); setGeneratedPassword(""); }}>
-                <UserPlus className="h-4 w-4 mr-2" /> Add New Client
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[550px]">
-              <DialogHeader>
-                <DialogTitle>{isEditing !== null ? "Edit Client" : "Create New Client"}</DialogTitle>
-              </DialogHeader>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="fullName"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Full Name</FormLabel>
-                          <FormControl>
-                            <Input placeholder="John Doe" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="username"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Username</FormLabel>
-                          <FormControl>
-                            <Input placeholder="johndoe" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Email</FormLabel>
-                          <FormControl>
-                            <Input type="email" placeholder="john@example.com" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="bondId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Bond ID</FormLabel>
-                          <FormControl>
-                            <Input placeholder="A-12345" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="phoneNumber"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Phone Number (Optional)</FormLabel>
-                          <FormControl>
-                            <Input placeholder="555-123-4567" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name="password"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Password</FormLabel>
-                          <div className="flex space-x-2">
-                            <div className="relative flex-1">
-                              <FormControl>
-                                <Input 
-                                  type={showPassword ? "text" : "password"} 
-                                  placeholder="••••••••" 
-                                  {...field} 
-                                  value={generatedPassword || field.value}
-                                />
-                              </FormControl>
-                              <button 
-                                type="button"
-                                className="absolute right-3 top-2.5 text-gray-500 hover:text-gray-700"
-                                onClick={() => setShowPassword(!showPassword)}
-                              >
-                                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                              </button>
-                            </div>
-                            <Button 
-                              type="button" 
-                              variant="outline" 
-                              size="icon"
-                              onClick={generatePassword}
-                              title="Generate random password"
-                            >
-                              <Key className="h-4 w-4" />
-                            </Button>
-                          </div>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  
-                  <DialogFooter>
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      onClick={() => {
-                        form.reset();
-                        setIsCreating(false);
-                        setGeneratedPassword("");
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                    <Button 
-                      type="submit" 
-                      disabled={createMutation.isPending || updateMutation.isPending}
-                    >
-                      {(createMutation.isPending || updateMutation.isPending) && (
-                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
-                      )}
-                      {isEditing !== null ? "Update Client" : "Create Client"}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </Form>
-            </DialogContent>
-          </Dialog>
+        <CardHeader>
+          <CardTitle>Instructions</CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center p-6">
-              <RefreshCw className="h-6 w-6 animate-spin text-primary" />
+          <div className="space-y-3 text-sm">
+            <div className="flex items-start space-x-2">
+              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-bold">1</div>
+              <p>Create client accounts using the "Create New Client" button above.</p>
             </div>
-          ) : !clients || clients.length === 0 ? (
-            <div className="text-center p-6 border rounded-lg">
-              <UserPlus className="h-8 w-8 mx-auto text-gray-400 mb-2" />
-              <h3 className="text-lg font-medium">No clients yet</h3>
-              <p className="text-gray-500 mb-4">Add your first client to manage their credentials</p>
-              <Button onClick={() => { setIsEditing(null); form.reset(); setIsCreating(true); }}>
-                <PlusCircle className="h-4 w-4 mr-2" /> Add New Client
-              </Button>
+            <div className="flex items-start space-x-2">
+              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-bold">2</div>
+              <p>Share the username and password with the client securely.</p>
             </div>
-          ) : (
-            <DataTable 
-              columns={columns}
-              data={clients.filter((client: any) => client.role === "client")}
-            />
-          )}
+            <div className="flex items-start space-x-2">
+              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-bold">3</div>
+              <p>Clients can use these credentials to log into the mobile app.</p>
+            </div>
+            <div className="flex items-start space-x-2">
+              <div className="w-6 h-6 bg-primary text-white rounded-full flex items-center justify-center text-xs font-bold">4</div>
+              <p>Use the copy buttons to easily share credentials via secure channels.</p>
+            </div>
+          </div>
         </CardContent>
       </Card>
     </AdminLayout>

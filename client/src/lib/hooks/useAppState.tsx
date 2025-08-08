@@ -5,10 +5,11 @@ interface User {
   username: string;
   fullName: string;
   email: string;
-  role: "client" | "admin";
+  role: string;
   bondId: string;
   profileImageUrl?: string;
   phoneNumber?: string;
+  sessionId?: string;
 }
 
 interface AppState {
@@ -35,6 +36,25 @@ const AppStateContext = createContext<AppStateContextProps | undefined>(undefine
 export const AppStateProvider = ({ children }: { children: ReactNode }) => {
   const [state, setState] = useState<AppState>(() => {
     // In a real app, we'd check localStorage/sessionStorage for existing auth
+    const storedUser = localStorage.getItem('user');
+    const storedSessionId = localStorage.getItem('sessionId');
+
+    if (storedUser && storedSessionId) {
+      try {
+        const user: User = JSON.parse(storedUser);
+        user.sessionId = storedSessionId; // Ensure sessionId is present
+        return {
+          currentView: user.role === "admin" ? "admin" : "client",
+          user: user,
+          isLoggedIn: true,
+        };
+      } catch (error) {
+        console.error("Failed to parse user from localStorage:", error);
+        localStorage.removeItem('sessionId');
+        localStorage.removeItem('user');
+        return initialState;
+      }
+    }
     return initialState;
   });
 
@@ -43,23 +63,45 @@ export const AppStateProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const login = (user: User) => {
-    setState(prevState => ({ 
-      ...prevState, 
-      user, 
+    setState(prev => ({
+      ...prev,
+      user,
       isLoggedIn: true,
       // Set view based on user role
-      currentView: user.role === "admin" ? "admin" : "client" 
+      currentView: user.role === "admin" ? "admin" : "client"
     }));
 
-    // In a real app, we'd store the auth token in localStorage/sessionStorage
+    // Store session info in localStorage
+    if (user.sessionId) {
+      localStorage.setItem('sessionId', user.sessionId);
+      localStorage.setItem('user', JSON.stringify(user));
+    }
   };
 
-  const logout = () => {
-    setState({ 
-      ...initialState 
-    });
-    
-    // In a real app, we'd clear localStorage/sessionStorage
+  const logout = async () => {
+    const sessionId = localStorage.getItem('sessionId');
+
+    if (sessionId) {
+      try {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: {
+            'X-Session-Id': sessionId,
+          },
+        });
+      } catch (error) {
+        console.error('Logout error:', error);
+      }
+    }
+
+    localStorage.removeItem('sessionId');
+    localStorage.removeItem('user');
+
+    setState(prev => ({
+      ...prev,
+      user: null,
+      isLoggedIn: false,
+    }));
   };
 
   return (
@@ -84,7 +126,7 @@ export const demoUsers = {
     username: "robert",
     fullName: "Robert Swanson-Neitzel",
     email: "robert.sn@example.com",
-    role: "client" as const,
+    role: "client",
     bondId: "A-20542",
     profileImageUrl: undefined,
     phoneNumber: "555-123-4567"
@@ -94,7 +136,7 @@ export const demoUsers = {
     username: "admin",
     fullName: "Admin User",
     email: "admin@bailbonds.com",
-    role: "admin" as const,
+    role: "admin",
     bondId: "ADMIN-001",
     profileImageUrl: undefined,
     phoneNumber: "555-987-6543"
